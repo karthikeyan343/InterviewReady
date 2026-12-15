@@ -6,6 +6,7 @@ import CodeOutlinedIcon from "@mui/icons-material/CodeOutlined";
 import PsychologyOutlinedIcon from "@mui/icons-material/PsychologyOutlined";
 import RecordVoiceOverOutlinedIcon from "@mui/icons-material/RecordVoiceOverOutlined";
 import { useNavigate } from "react-router-dom";
+import { prefetchReportDetails } from "../../../services/apiQueries";
 import type { InterviewItem } from "../types";
 import { formatDate, getDifficultyStyle } from "../utils";
 import { ScoreBar } from "./ScoreBar";
@@ -87,6 +88,29 @@ export const ReportCard: React.FC<ReportCardProps> = ({ item }) => {
                 {item.interviewType}
               </Typography>
 
+              {item.experienceLevel && (
+                <>
+                  <Box
+                    sx={{
+                      width: 4,
+                      height: 4,
+                      borderRadius: "50%",
+                      backgroundColor: "#aab8c9",
+                    }}
+                  />
+
+                  <Typography
+                    sx={{
+                      color: "#536887",
+                      fontSize: { xs: "10px", sm: "11px", md: "12px" },
+                      fontWeight: 600,
+                    }}
+                  >
+                    {item.experienceLevel}
+                  </Typography>
+                </>
+              )}
+
               <Box
                 sx={{
                   width: 4,
@@ -158,6 +182,8 @@ export const ReportCard: React.FC<ReportCardProps> = ({ item }) => {
           <Button
             variant="outlined"
             endIcon={<ArrowForwardIcon />}
+            onMouseEnter={() => prefetchReportDetails(item.id)}
+            onFocus={() => prefetchReportDetails(item.id)}
             onClick={() => navigate(`/reports/${item.id}`)}
             sx={{
               textTransform: "none",

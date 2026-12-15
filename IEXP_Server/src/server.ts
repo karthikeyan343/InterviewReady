@@ -14,9 +14,15 @@ import interviewReportRoutes from "./routes/interviewReportRoutes.js";
 import liveInterviewRoutes from "./routes/liveInterviewRoutes.js";
 
 import connectDB from "./config/database.js";
-import { initSupabaseKeepAlive, pingSupabase } from "./services/supabaseKeepAlive.js";
+import {
+  getLastSupabaseStatus,
+  initSupabaseKeepAlive,
+  pingSupabase,
+} from "./services/supabaseKeepAlive.js";
+import { apiGeneralLimiter } from "./middleware/rateLimitMiddleware.js";
 
 const app: Express = express();
+app.set("trust proxy", 1);
 
 const PORT = Number(process.env.PORT) || 5000;
 
@@ -66,6 +72,8 @@ app.use((_req, res, next) => {
 
 app.use(express.json());
 
+app.use("/api", apiGeneralLimiter);
+
 app.use("/api/auth", authRoutes);
 
 app.use("/api/resume", resumeRoutes);
@@ -82,13 +90,24 @@ app.get("/", (req: Request, res: Response) => {
   });
 });
 
-app.get("/api/health", async (_req: Request, res: Response) => {
-  const supabaseActive = await pingSupabase();
+app.get("/api/health", async (req: Request, res: Response) => {
+  if (req.query.deep === "true") {
+    const supabaseActive = await pingSupabase();
+    res.status(200).json({
+      status: "ok",
+      message: "InterviewReady server is ready",
+      services: {
+        supabase: supabaseActive ? "connected" : "unreachable",
+      },
+    });
+    return;
+  }
+
   res.status(200).json({
     status: "ok",
     message: "InterviewReady server is ready",
     services: {
-      supabase: supabaseActive ? "connected" : "unreachable",
+      supabase: getLastSupabaseStatus(),
     },
   });
 });

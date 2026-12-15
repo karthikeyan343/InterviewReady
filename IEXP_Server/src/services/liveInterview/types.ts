@@ -15,17 +15,27 @@ export class SessionConflictError extends Error {
 
 export const SESSION_HEARTBEAT_TIMEOUT_MS = 45_000;
 
+export interface InterviewSessionStats {
+  totalQuestions: number;
+  currentQuestion: number;
+  answeredCount: number;
+  minimumRequiredAnswers: number;
+  activeDurationSeconds: number;
+}
+
 export interface StartLiveInterviewResult {
   interview: {
     id: mongoose.Types.ObjectId;
     role: string;
     interviewType: string;
+    experienceLevel?: string;
     difficulty: "Easy" | "Medium" | "Hard";
     questionLimit: number;
     status: string;
     startedAt?: Date;
     activeDurationSeconds?: number;
   };
+  stats: InterviewSessionStats;
   sessionId: string;
 }
 
@@ -36,6 +46,13 @@ export interface SaveLiveConversationTurnResult {
   turnId?: mongoose.Types.ObjectId;
   text: string;
   totalTurns: number;
+}
+
+export interface PendingConversationTurn {
+  speaker: "interviewer" | "candidate";
+  text: string;
+  isQuestion: boolean;
+  timestamp?: string | Date;
 }
 
 export interface CompleteLiveInterviewResult {
@@ -74,6 +91,7 @@ export interface LiveInterviewSessionResult {
     id: mongoose.Types.ObjectId;
     role: string;
     interviewType: string;
+    experienceLevel?: string;
     difficulty: "Easy" | "Medium" | "Hard";
     questionLimit: number;
     status: string;

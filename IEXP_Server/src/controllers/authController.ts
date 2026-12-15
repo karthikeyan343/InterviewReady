@@ -47,11 +47,11 @@ export const registerUser = async (
       return;
     }
 
-    const escapedEmail = normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
     const existingUser = await User.findOne({
-      email: { $regex: new RegExp(`^${escapedEmail}$`, "i") },
-    });
+      email: normalizedEmail,
+    })
+      .select("_id")
+      .lean();
 
     if (existingUser) {
       res.status(409).json({
@@ -106,11 +106,12 @@ export const loginUser = async (
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const escapedEmail = normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
     const user = await User.findOne({
-      email: { $regex: new RegExp(`^${escapedEmail}$`, "i") },
-    });
+      email: normalizedEmail,
+    })
+      .select("_id name email password")
+      .lean();
 
     if (!user) {
       res.status(401).json({
@@ -237,12 +238,11 @@ export const googleLoginUser = async (
     }
 
     const normalizedEmail = email.trim().toLowerCase();
-    const escapedEmail = normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
     let user = await User.findOne({
       $or: [
         { googleId },
-        { email: { $regex: new RegExp(`^${escapedEmail}$`, "i") } },
+        { email: normalizedEmail },
       ],
     });
 

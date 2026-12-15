@@ -1,4 +1,12 @@
 import gemini from "../config/gemini.js";
+import {
+  TransientAiError,
+  isTransientStatusCode,
+  withTimeoutPromise,
+  withTransientRetry,
+} from "../utils/aiRetry.js";
+
+const GEMINI_REPORT_TIMEOUT_MS = 45_000;
 
 export interface InterviewConversationTurn {
   sequence: number;
@@ -10,6 +18,7 @@ export interface InterviewConversationTurn {
 export interface InterviewReportInput {
   role: string;
   interviewType: string;
+  experienceLevel?: string;
   difficulty: string;
   conversation: InterviewConversationTurn[];
 }
@@ -29,19 +38,23 @@ export const generateInterviewReportWithGemini =
   async ({
     role,
     interviewType,
+    experienceLevel,
     difficulty,
     conversation,
   }: InterviewReportInput): Promise<InterviewReportOutput> => {
-    const interviewData = JSON.stringify(
-      {
-        role,
-        interviewType,
-        difficulty,
-        conversation,
-      },
-      null,
-      2
-    );
+    const compactConversation = conversation.map((turn) => ({
+      sequence: turn.sequence,
+      speaker: turn.speaker,
+      text: turn.text,
+    }));
+
+    const interviewData = JSON.stringify({
+      role,
+      interviewType,
+      ...(experienceLevel ? { experienceLevel } : {}),
+      difficulty,
+      conversation: compactConversation,
+    });
 
     const prompt = `
 You are a professional AI interview assessment system.
@@ -70,9 +83,14 @@ ${role}
 
 Interview Type:
 ${interviewType}
-
+${experienceLevel ? `\nExperience Level:\n${experienceLevel}\n` : ""}
 Difficulty:
 ${difficulty}
+${
+  experienceLevel
+    ? `\nEvaluation Calibration:\n- Evaluate technical expectations, ownership depth, and architectural reasoning according to Experience Level (${experienceLevel}) and Difficulty (${difficulty}) independently, grounded strictly in the conversation evidence.\n`
+    : ""
+}
 
 =====================================================
 COMPLETE INTERVIEW CONVERSATION
@@ -252,13 +270,43 @@ REQUIRED JSON FORMAT
     for (const modelName of candidateModels) {
       try {
         console.log(`[Gemini Report] Requesting report generation using model ${modelName}...`);
-        const response = await gemini.models.generateContent({
-          model: modelName,
-          contents: prompt,
-          config: {
-            responseMimeType: "application/json",
+        const response = await withTransientRetry(
+          async () => {
+            try {
+              return await withTimeoutPromise(
+                gemini.models.generateContent({
+                  model: modelName,
+                  contents: prompt,
+                  config: {
+                    responseMimeType: "application/json",
+                  },
+                }),
+                GEMINI_REPORT_TIMEOUT_MS,
+                `Gemini report (${modelName})`
+              );
+            } catch (err: any) {
+              if (err instanceof TransientAiError) throw err;
+              const statusCode =
+                typeof err?.status === "number"
+                  ? err.status
+                  : typeof err?.statusCode === "number"
+                  ? err.statusCode
+                  : undefined;
+              const msg = String(err?.message || err);
+              const transient =
+                isTransientStatusCode(statusCode) ||
+                msg.includes("429") ||
+                msg.includes("503") ||
+                msg.includes("ETIMEDOUT") ||
+                msg.includes("ECONNRESET");
+              throw new TransientAiError(msg, {
+                statusCode,
+                isTransient: transient,
+              });
+            }
           },
-        });
+          { maxRetries: 2, label: `Gemini Report (${modelName})` }
+        );
 
         if (response.text && response.text.trim()) {
           responseText = response.text.trim();

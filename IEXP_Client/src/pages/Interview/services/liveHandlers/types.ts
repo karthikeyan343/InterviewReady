@@ -8,6 +8,7 @@ export interface LiveHandlerContext {
   streamRef: React.MutableRefObject<MediaStream | null>;
   liveServiceRef: React.MutableRefObject<GeminiLiveService | null>;
   geminiSpeakingRef: React.MutableRefObject<boolean>;
+  geminiAudioLevelRef: React.MutableRefObject<number>;
   startedRef: React.MutableRefObject<boolean>;
   interviewCompletedRef: React.MutableRefObject<boolean>;
   candidateTurnFinalizedForCurrentQuestionRef: React.MutableRefObject<boolean>;
@@ -24,13 +25,12 @@ export interface LiveHandlerContext {
   geminiSystemInstructionSentRef: React.MutableRefObject<boolean>;
   geminiMeaningfulProgressRef: React.MutableRefObject<boolean>;
   isLeavingRef: React.MutableRefObject<boolean>;
-  speakerEnabled: boolean;
-  micEnabled: boolean;
+  speakerEnabledRef: React.RefObject<boolean>;
+  micEnabledRef: React.RefObject<boolean>;
   setAiStatus: (status: AiStatus) => void;
   setCandidateTranscript: (text: string) => void;
   setInterviewerTranscript: (text: string) => void;
   setCurrentQuestion: (q: number) => void;
-  setGeminiAudioLevel: (level: number) => void;
   setError: (err: string) => void;
   clearCandidateNoAnswerTimeout: () => void;
   startCandidateNoAnswerTimeout: () => void;
@@ -50,11 +50,22 @@ export interface ResumeSessionData {
   interview?: {
     role?: string;
     interviewType?: string;
+    experienceLevel?: string;
     difficulty?: string;
+    questionLimit?: number;
+    totalQuestions?: number;
+  };
+  stats?: {
+    totalQuestions?: number;
+    currentQuestion?: number;
+    answeredCount?: number;
+    minimumRequiredAnswers?: number;
+    activeDurationSeconds?: number;
   };
   lastInterviewerTurn?: string | null;
   turns?: Array<{
     text?: string;
     speaker?: string;
+    isQuestion?: boolean;
   }>;
 }

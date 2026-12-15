@@ -16,24 +16,15 @@ export const InterviewTypeSelector: React.FC<InterviewTypeSelectorProps> = ({
   return (
     <Box
       sx={{
-        mb: {
-          xs: "17px",
-          sm: "22px",
-        },
+        mb: "clamp(10px, 1.9dvh, 20px)",
       }}
     >
       <Typography
         sx={{
-          fontSize: {
-            xs: "11px",
-            sm: "12px",
-          },
+          fontSize: "clamp(11px, 1.5dvh, 12px)",
           fontWeight: 800,
           color: "#172033",
-          mb: {
-            xs: "8px",
-            sm: "9px",
-          },
+          mb: "clamp(5px, 0.9dvh, 8px)",
         }}
       >
         Interview Type
@@ -42,12 +33,12 @@ export const InterviewTypeSelector: React.FC<InterviewTypeSelectorProps> = ({
       <Box
         sx={{
           display: "grid",
-          gridTemplateColumns: {
-            xs: "1fr",
-            sm: "repeat(3, 1fr)",
+          gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+          "@media (max-width: 340px)": {
+            gridTemplateColumns: "1fr",
           },
           gap: {
-            xs: "7px",
+            xs: "6px",
             sm: "8px",
           },
         }}
@@ -58,14 +49,9 @@ export const InterviewTypeSelector: React.FC<InterviewTypeSelectorProps> = ({
             onClick={() => onSelectType(type)}
             variant="outlined"
             sx={{
-              height: {
-                xs: "40px",
-                sm: "42px",
-              },
-              minHeight: {
-                xs: "40px",
-                sm: "42px",
-              },
+              height: "clamp(34px, 5dvh, 42px)",
+              minHeight: "clamp(34px, 5dvh, 42px)",
+              minWidth: 0,
               borderRadius: {
                 xs: "8px",
                 sm: "9px",
@@ -73,18 +59,20 @@ export const InterviewTypeSelector: React.FC<InterviewTypeSelectorProps> = ({
               textTransform: "none",
               fontFamily: '"Manrope", sans-serif',
               fontSize: {
-                xs: "10.5px",
-                sm: "11px",
+                xs: "clamp(9.5px, 2.6vw, 11px)",
+                sm: "clamp(10.5px, 1.5dvh, 11.5px)",
               },
               fontWeight: 700,
               borderColor: interviewType === type ? "#356ae6" : "#dfe4ec",
               color: interviewType === type ? "#356ae6" : "#697386",
               backgroundColor: interviewType === type ? "#f4f7ff" : "#ffffff",
               px: {
-                xs: "10px",
-                sm: "12px",
+                xs: "4px",
+                sm: "10px",
               },
               whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
               "&:hover": {
                 borderColor: "#356ae6",
                 backgroundColor: "#f4f7ff",

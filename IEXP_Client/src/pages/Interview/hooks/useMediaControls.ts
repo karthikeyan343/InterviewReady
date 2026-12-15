@@ -18,8 +18,10 @@ export const useMediaControls = ({
   const streamRef = useRef<MediaStream | null>(null);
 
   const [micEnabled, setMicEnabled] = useState(true);
+  const micEnabledRef = useRef(true);
   const [cameraEnabled, setCameraEnabled] = useState(true);
   const [speakerEnabled, setSpeakerEnabled] = useState(true);
+  const speakerEnabledRef = useRef(true);
 
   const [mediaReady, setMediaReady] = useState(false);
   const [mediaError, setMediaError] = useState("");
@@ -63,6 +65,7 @@ export const useMediaControls = ({
 
       streamRef.current = stream;
       setMediaReady(true);
+      micEnabledRef.current = true;
       setMicEnabled(true);
       setCameraEnabled(true);
       return true;
@@ -79,10 +82,11 @@ export const useMediaControls = ({
     const audioTracks = stream.getAudioTracks();
     if (audioTracks.length === 0) return;
 
-    const nextState = !micEnabled;
+    const nextState = !micEnabledRef.current;
     audioTracks.forEach((track) => {
       track.enabled = nextState;
     });
+    micEnabledRef.current = nextState;
     setMicEnabled(nextState);
 
     if (!nextState) {
@@ -106,7 +110,8 @@ export const useMediaControls = ({
   };
 
   const handleToggleSpeaker = () => {
-    const nextState = !speakerEnabled;
+    const nextState = !speakerEnabledRef.current;
+    speakerEnabledRef.current = nextState;
     setSpeakerEnabled(nextState);
     liveServiceRef.current?.setSpeakerEnabled(nextState);
   };
@@ -120,8 +125,10 @@ export const useMediaControls = ({
     videoRef,
     streamRef,
     micEnabled,
+    micEnabledRef,
     cameraEnabled,
     speakerEnabled,
+    speakerEnabledRef,
     mediaReady,
     mediaError,
     setMediaError,

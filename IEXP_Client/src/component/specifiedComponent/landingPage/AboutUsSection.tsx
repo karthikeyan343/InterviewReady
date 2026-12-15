@@ -12,8 +12,8 @@ import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import ArrowForwardRoundedIcon from "@mui/icons-material/ArrowForwardRounded";
 import { Link } from "react-router-dom";
 
-import aboutBackground from "../../../assets/AboutUsBg.png";
-import aboutImage from "../../../assets/AboutUsImg.png";
+import aboutBackground from "../../../assets/AboutUsBg.webp";
+import aboutImage from "../../../assets/AboutUsImg.webp";
 
 const aboutPoints = [
   {
@@ -124,6 +124,8 @@ const AboutUsSection: React.FC = () => {
                 component="img"
                 src={aboutImage}
                 alt="InterviewReady AI interview preparation"
+                loading="lazy"
+                decoding="async"
                 sx={{
                   display: "block",
                   width: "100%",

@@ -2,6 +2,7 @@ export interface InterviewItem {
   id: string;
   role: string;
   interviewType: string;
+  experienceLevel?: "0–1 years" | "1–3 years" | "3+ years" | string;
   difficulty: "Easy" | "Medium" | "Hard";
   status: string;
   createdAt: string;

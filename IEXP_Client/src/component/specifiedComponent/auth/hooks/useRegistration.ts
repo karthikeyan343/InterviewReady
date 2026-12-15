@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { clearAllUserCache } from "../../../../services/apiQueries";
 
 export const useRegistration = () => {
   const navigate = useNavigate();
@@ -79,6 +80,7 @@ export const useRegistration = () => {
         return;
       }
 
+      clearAllUserCache();
       setSuccess("Account created successfully. Redirecting to login...");
 
       setTimeout(() => {
@@ -123,6 +125,7 @@ export const useRegistration = () => {
         return;
       }
 
+      clearAllUserCache();
       localStorage.setItem("token", data.token);
 
       if (data.user) {

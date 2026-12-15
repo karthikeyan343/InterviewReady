@@ -4,7 +4,7 @@ import AssessmentOutlinedIcon from "@mui/icons-material/AssessmentOutlined";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import AccessTimeOutlinedIcon from "@mui/icons-material/AccessTimeOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
-import type { InterviewItem } from "../../../services/apiQueries";
+import { prefetchReportDetails, type InterviewItem } from "../../../services/apiQueries";
 
 interface InterviewCardItemProps {
   item: InterviewItem;
@@ -90,6 +90,10 @@ export const InterviewCardItem: React.FC<InterviewCardItemProps> = ({
           }}
         >
           <Chip label={item.interviewType} size="small" />
+
+          {item.experienceLevel && (
+            <Chip label={item.experienceLevel} size="small" />
+          )}
 
           <Chip label={item.difficulty} size="small" />
 
@@ -241,6 +245,8 @@ export const InterviewCardItem: React.FC<InterviewCardItemProps> = ({
             <Button
               variant="outlined"
               startIcon={<AssessmentOutlinedIcon />}
+              onMouseEnter={() => prefetchReportDetails(item.id)}
+              onFocus={() => prefetchReportDetails(item.id)}
               onClick={() => onViewReport(item.id)}
               sx={{
                 textTransform: "none",
@@ -280,6 +286,8 @@ export const InterviewCardItem: React.FC<InterviewCardItemProps> = ({
             <Button
               variant="outlined"
               startIcon={<AssessmentOutlinedIcon />}
+              onMouseEnter={() => prefetchReportDetails(item.id)}
+              onFocus={() => prefetchReportDetails(item.id)}
               onClick={() => onViewReport(item.id)}
               sx={{
                 textTransform: "none",

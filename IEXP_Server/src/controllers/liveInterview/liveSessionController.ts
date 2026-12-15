@@ -7,6 +7,7 @@ import {
   getLiveInterviewSession,
   leaveLiveInterview,
   heartbeatLiveInterview,
+  sanitizePendingTurns,
   SessionConflictError,
 } from "../../services/liveInterviewService.js";
 
@@ -171,12 +172,14 @@ export const leaveLiveInterviewController = async (
     const rawElapsed = req.body?.elapsedSeconds;
     const elapsedSeconds =
       typeof rawElapsed === "number" && Number.isFinite(rawElapsed) ? rawElapsed : undefined;
+    const pendingTurns = sanitizePendingTurns(req.body?.pendingTurns);
 
     const result = await leaveLiveInterview({
       interviewId,
       userId: req.userId,
       sessionId,
       elapsedSeconds,
+      pendingTurns,
     });
 
     res.status(200).json(result);

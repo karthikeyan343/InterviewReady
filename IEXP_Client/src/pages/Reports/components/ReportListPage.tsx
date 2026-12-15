@@ -1,9 +1,10 @@
 import React, { useMemo } from "react";
-import { Box, Button, CircularProgress, Typography } from "@mui/material";
+import { Box, Button, CircularProgress, Pagination, Typography } from "@mui/material";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import AssessmentOutlinedIcon from "@mui/icons-material/AssessmentOutlined";
 import { useNavigate } from "react-router-dom";
 import DashboardNavbar from "../../../component/specifiedComponent/Dashboard/DashboardNavbar";
+import type { InterviewsSummary, PaginationMeta } from "../../../services/apiQueries";
 import type { InterviewItem } from "../types";
 import { ReportSummaryCards } from "./ReportSummaryCards";
 import { ReportCard } from "./ReportCard";
@@ -12,12 +13,20 @@ interface ReportListPageProps {
   interviews: InterviewItem[];
   loading: boolean;
   error: string;
+  page: number;
+  onPageChange: (page: number) => void;
+  pagination?: PaginationMeta;
+  summary?: InterviewsSummary;
 }
 
 export const ReportListPage: React.FC<ReportListPageProps> = ({
   interviews,
   loading,
   error,
+  page,
+  onPageChange,
+  pagination,
+  summary,
 }) => {
   const navigate = useNavigate();
 
@@ -26,19 +35,27 @@ export const ReportListPage: React.FC<ReportListPageProps> = ({
     [interviews]
   );
 
+  const completedCount = pagination?.totalItems ?? summary?.completedWithReportCount ?? completed.length;
+
   const averageScore = useMemo(() => {
+    if (summary !== undefined) {
+      return summary.averageScore;
+    }
     if (!completed.length) return null;
 
     return Math.round(
       completed.reduce((total, item) => total + (item.score ?? 0), 0) / completed.length
     );
-  }, [completed]);
+  }, [completed, summary]);
 
   const bestScore = useMemo(() => {
+    if (summary !== undefined) {
+      return summary.bestScore;
+    }
     if (!completed.length) return null;
 
     return Math.max(...completed.map((item) => item.score ?? 0));
-  }, [completed]);
+  }, [completed, summary]);
 
   return (
     <Box
@@ -97,7 +114,7 @@ export const ReportListPage: React.FC<ReportListPageProps> = ({
         {!loading && !error && (
           <>
             <ReportSummaryCards
-              completedCount={completed.length}
+              completedCount={completedCount}
               averageScore={averageScore}
               bestScore={bestScore}
             />
@@ -154,6 +171,36 @@ export const ReportListPage: React.FC<ReportListPageProps> = ({
                   {completed.map((item) => (
                     <ReportCard key={item.id} item={item} />
                   ))}
+
+                  {pagination && pagination.totalPages > 1 && (
+                    <Box
+                      sx={{
+                        mt: 2,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        flexWrap: "wrap",
+                        gap: 2,
+                      }}
+                    >
+                      <Typography sx={{ fontSize: 13, color: "#7890ae" }}>
+                        Showing {(pagination.page - 1) * pagination.limit + 1}–
+                        {Math.min(
+                          pagination.page * pagination.limit,
+                          pagination.totalItems
+                        )}{" "}
+                        of {pagination.totalItems} reports
+                      </Typography>
+
+                      <Pagination
+                        count={pagination.totalPages}
+                        page={page}
+                        onChange={(_event, nextPage) => onPageChange(nextPage)}
+                        color="primary"
+                        shape="rounded"
+                      />
+                    </Box>
+                  )}
                 </Box>
               )}
             </Box>

@@ -16,24 +16,15 @@ export const DifficultySelector: React.FC<DifficultySelectorProps> = ({
   return (
     <Box
       sx={{
-        mb: {
-          xs: "19px",
-          sm: "24px",
-        },
+        mb: "clamp(12px, 2dvh, 22px)",
       }}
     >
       <Typography
         sx={{
-          fontSize: {
-            xs: "11px",
-            sm: "12px",
-          },
+          fontSize: "clamp(11px, 1.5dvh, 12px)",
           fontWeight: 800,
           color: "#172033",
-          mb: {
-            xs: "8px",
-            sm: "9px",
-          },
+          mb: "clamp(5px, 0.9dvh, 8px)",
         }}
       >
         Difficulty
@@ -44,7 +35,7 @@ export const DifficultySelector: React.FC<DifficultySelectorProps> = ({
           display: "grid",
           gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
           gap: {
-            xs: "7px",
+            xs: "6px",
             sm: "8px",
           },
         }}
@@ -55,14 +46,8 @@ export const DifficultySelector: React.FC<DifficultySelectorProps> = ({
             onClick={() => onSelectDifficulty(level)}
             variant="outlined"
             sx={{
-              height: {
-                xs: "40px",
-                sm: "42px",
-              },
-              minHeight: {
-                xs: "40px",
-                sm: "42px",
-              },
+              height: "clamp(34px, 5dvh, 42px)",
+              minHeight: "clamp(34px, 5dvh, 42px)",
               minWidth: 0,
               borderRadius: {
                 xs: "8px",
@@ -71,8 +56,8 @@ export const DifficultySelector: React.FC<DifficultySelectorProps> = ({
               textTransform: "none",
               fontFamily: '"Manrope", sans-serif',
               fontSize: {
-                xs: "10.5px",
-                sm: "11px",
+                xs: "clamp(10px, 2.7vw, 11px)",
+                sm: "clamp(10.5px, 1.5dvh, 11.5px)",
               },
               fontWeight: 700,
               borderColor: difficulty === level ? "#356ae6" : "#dfe4ec",

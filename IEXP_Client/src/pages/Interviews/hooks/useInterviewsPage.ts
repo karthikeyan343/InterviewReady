@@ -1,108 +1,89 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   useInterviews,
-  invalidateInterviews,
-  invalidateDashboard,
+  useProcessingReportPolling,
+  useCreateInterviewMutation,
   type InterviewItem,
 } from "../../../services/apiQueries";
 import type { InterviewFilterType, NewInterviewData } from "../types";
 
+const INTERVIEWS_PAGE_SIZE = 10;
+
 export const useInterviewsPage = () => {
   const navigate = useNavigate();
 
-  const { data, isLoading: loading, error: queryError } = useInterviews();
-  const interviews: InterviewItem[] = data?.interviews || [];
+  const [openModal, setOpenModal] = useState(false);
+  const [selectedFilter, setSelectedFilterState] = useState<InterviewFilterType>("All");
+  const [page, setPage] = useState(1);
+
+  const statusParam =
+    selectedFilter === "All"
+      ? "Completed,Left"
+      : selectedFilter === "Completed"
+      ? "Completed"
+      : "Left";
+
+  const { data, isLoading: loading, error: queryError } = useInterviews({
+    page,
+    limit: INTERVIEWS_PAGE_SIZE,
+    status: statusParam,
+  });
+
+  const interviews: InterviewItem[] = useMemo(
+    () => data?.interviews ?? [],
+    [data?.interviews]
+  );
+
+  const processingInterviewIds = useMemo(
+    () =>
+      interviews
+        .filter(
+          (i) =>
+            i.report?.status === "preparing" ||
+            i.report?.status === "Processing" ||
+            i.reportStatus === "preparing" ||
+            i.reportStatus === "Processing"
+        )
+        .map((i) => i.id),
+    [interviews]
+  );
+
+  useProcessingReportPolling(processingInterviewIds);
+
   const error = queryError
     ? queryError instanceof Error
       ? queryError.message
       : "Failed to load interviews."
     : "";
 
-  const [openModal, setOpenModal] = useState(false);
-  const [selectedFilter, setSelectedFilter] = useState<InterviewFilterType>("All");
+  const setSelectedFilter = (filter: InterviewFilterType) => {
+    setSelectedFilterState(filter);
+    setPage(1);
+  };
 
-  const totalInterviewsCount = interviews.length;
-  const completedInterviewsCount = interviews.filter(
-    (item) => item.status === "Completed"
-  ).length;
+  const summary = data?.summary;
+  const pagination = data?.pagination;
 
-  const validReportInterviews = interviews.filter(
-    (item): item is InterviewItem & { score: number } =>
-      item.status === "Completed" &&
-      typeof item.score === "number" &&
-      (item.reportStatus === "Completed" ||
-        item.report?.status === "ready" ||
-        item.report?.status === "Completed")
-  );
+  const totalInterviewsCount = summary?.totalInterviews ?? interviews.length;
+  const completedInterviewsCount =
+    summary?.completedInterviews ??
+    interviews.filter((item) => item.status === "Completed").length;
 
   const averageScoreDisplay =
-    validReportInterviews.length > 0
-      ? `${Math.round(
-          validReportInterviews.reduce((sum, item) => sum + item.score, 0) /
-            validReportInterviews.length
-        )}%`
+    summary !== undefined
+      ? summary.averageScore !== null
+        ? `${summary.averageScore}%`
+        : "—"
       : "—";
 
-  const filteredInterviews = interviews
-    .filter((item) => {
-      if (selectedFilter === "All") {
-        return item.status === "Completed" || item.status === "Left";
-      }
-      if (selectedFilter === "Completed") {
-        return item.status === "Completed";
-      }
-      if (selectedFilter === "Left") {
-        return item.status === "Left";
-      }
-      return false;
-    })
-    .sort((a, b) => {
-      const timeA = new Date(a.updatedAt || a.createdAt).getTime();
-      const timeB = new Date(b.updatedAt || b.createdAt).getTime();
-      return timeB - timeA;
-    });
+  const filteredInterviews = interviews;
+
+  const createInterviewMutation = useCreateInterviewMutation();
 
   const handleCreateInterview = async (newInterviewData: NewInterviewData) => {
     try {
-      const token = localStorage.getItem("token");
-
-      if (!token) {
-        console.error("Authentication token not found");
-        return;
-      }
-
-      const response = await fetch(
-        `${import.meta.env.VITE_API_BASE_URL}/interviews`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(newInterviewData),
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        console.error("Create interview error:", result.message);
-        throw new Error(
-          result.message || "Failed to create interview. Please try again."
-        );
-      }
-
-      const interviewId = result.interview?.id;
-
-      if (!interviewId) {
-        console.error("Interview ID not found:", result);
-        throw new Error("Interview ID not returned by server.");
-      }
-
-      invalidateInterviews();
-      invalidateDashboard();
-
+      const { interviewId } = await createInterviewMutation.mutateAsync(newInterviewData);
       setOpenModal(false);
       navigate(`/interviews/${interviewId}`);
     } catch (createErr) {
@@ -119,6 +100,9 @@ export const useInterviewsPage = () => {
     setOpenModal,
     selectedFilter,
     setSelectedFilter,
+    page,
+    setPage,
+    pagination,
     totalInterviewsCount,
     completedInterviewsCount,
     averageScoreDisplay,

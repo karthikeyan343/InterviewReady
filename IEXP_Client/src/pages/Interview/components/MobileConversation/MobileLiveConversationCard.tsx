@@ -1,21 +1,73 @@
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 import { Box, Typography } from "@mui/material";
 import SmartToyIcon from "@mui/icons-material/SmartToy";
 import MicIcon from "@mui/icons-material/Mic";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 
+interface MobileCountdownBadgeProps {
+  subscribeCountdown: (listener: () => void) => () => void;
+  getCountdownSnapshot: () => number | null;
+  isGeminiSpeaking: boolean;
+}
+
+const MobileCountdownBadge: React.FC<MobileCountdownBadgeProps> = React.memo(({
+  subscribeCountdown,
+  getCountdownSnapshot,
+  isGeminiSpeaking,
+}) => {
+  const candidateCountdown = useSyncExternalStore(
+    subscribeCountdown,
+    getCountdownSnapshot
+  );
+
+  if (
+    candidateCountdown === null ||
+    candidateCountdown < 0 ||
+    isGeminiSpeaking
+  ) {
+    return null;
+  }
+
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: "4px",
+        px: "6px",
+        py: "1px",
+        borderRadius: "4px",
+        backgroundColor:
+          candidateCountdown <= 5
+            ? "rgba(239, 68, 68, 0.2)"
+            : "rgba(230, 155, 53, 0.2)",
+        border: "1px solid",
+        borderColor: candidateCountdown <= 5 ? "#ef4444" : "#e69b35",
+        color: candidateCountdown <= 5 ? "#ff8080" : "#f5b041",
+      }}
+    >
+      <AccessTimeIcon sx={{ fontSize: "11px" }} />
+      <Typography sx={{ fontSize: "9px", fontWeight: 800 }}>
+        {candidateCountdown}s to answer
+      </Typography>
+    </Box>
+  );
+});
+
 interface MobileLiveConversationCardProps {
   interviewerTranscript: string;
   candidateTranscript: string;
-  candidateCountdown: number | null;
+  subscribeCountdown: (listener: () => void) => () => void;
+  getCountdownSnapshot: () => number | null;
   isGeminiSpeaking: boolean;
   isSavingTurn: boolean;
 }
 
-export const MobileLiveConversationCard: React.FC<MobileLiveConversationCardProps> = ({
+export const MobileLiveConversationCard: React.FC<MobileLiveConversationCardProps> = React.memo(({
   interviewerTranscript,
   candidateTranscript,
-  candidateCountdown,
+  subscribeCountdown,
+  getCountdownSnapshot,
   isGeminiSpeaking,
   isSavingTurn,
 }) => {
@@ -142,34 +194,11 @@ export const MobileLiveConversationCard: React.FC<MobileLiveConversationCardProp
           </Box>
 
           <Box sx={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            {candidateCountdown !== null &&
-              candidateCountdown >= 0 &&
-              !isGeminiSpeaking && (
-                <Box
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "4px",
-                    px: "6px",
-                    py: "1px",
-                    borderRadius: "4px",
-                    backgroundColor:
-                      candidateCountdown <= 5
-                        ? "rgba(239, 68, 68, 0.2)"
-                        : "rgba(230, 155, 53, 0.2)",
-                    border: "1px solid",
-                    borderColor:
-                      candidateCountdown <= 5 ? "#ef4444" : "#e69b35",
-                    color:
-                      candidateCountdown <= 5 ? "#ff8080" : "#f5b041",
-                  }}
-                >
-                  <AccessTimeIcon sx={{ fontSize: "11px" }} />
-                  <Typography sx={{ fontSize: "9px", fontWeight: 800 }}>
-                    {candidateCountdown}s to answer
-                  </Typography>
-                </Box>
-              )}
+            <MobileCountdownBadge
+              subscribeCountdown={subscribeCountdown}
+              getCountdownSnapshot={getCountdownSnapshot}
+              isGeminiSpeaking={isGeminiSpeaking}
+            />
 
             {isSavingTurn && (
               <Typography
@@ -213,6 +242,6 @@ export const MobileLiveConversationCard: React.FC<MobileLiveConversationCardProp
       </Box>
     </Box>
   );
-};
+});
 
 export default MobileLiveConversationCard;

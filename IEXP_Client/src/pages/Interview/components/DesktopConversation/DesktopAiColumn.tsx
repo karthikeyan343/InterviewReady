@@ -5,15 +5,15 @@ import type { AiStatus } from "../../types";
 
 interface DesktopAiColumnProps {
   aiStatus: AiStatus;
-  geminiAudioLevel: number;
+  geminiAudioLevelRef: React.RefObject<number>;
   totalQuestions: number;
   currentQuestion: number;
   interviewerTranscript: string;
 }
 
-export const DesktopAiColumn: React.FC<DesktopAiColumnProps> = ({
+export const DesktopAiColumn: React.FC<DesktopAiColumnProps> = React.memo(({
   aiStatus,
-  geminiAudioLevel,
+  geminiAudioLevelRef,
   totalQuestions,
   currentQuestion,
   interviewerTranscript,
@@ -43,7 +43,7 @@ export const DesktopAiColumn: React.FC<DesktopAiColumnProps> = ({
           justifyContent: "center",
         }}
       >
-        <InteractiveAvatar status={aiStatus} audioLevel={geminiAudioLevel} />
+        <InteractiveAvatar status={aiStatus} audioLevelRef={geminiAudioLevelRef} />
 
         {/* AI Status Badge - Left */}
         <Box
@@ -201,6 +201,6 @@ export const DesktopAiColumn: React.FC<DesktopAiColumnProps> = ({
       </Box>
     </Box>
   );
-};
+});
 
 export default DesktopAiColumn;

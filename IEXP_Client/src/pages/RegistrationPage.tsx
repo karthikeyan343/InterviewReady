@@ -2,7 +2,8 @@ import React from "react";
 import { Box } from "@mui/material";
 
 import RegistrationForm from "../component/specifiedComponent/auth/RegistrationForm";
-import loginImage from "../assets/HowItWorksImg.png";
+import { AuthGoogleProvider } from "../component/specifiedComponent/auth/components/AuthGoogleProvider";
+import loginImage from "../assets/HowItWorksImg.webp";
 
 const RegistrationPage: React.FC = () => {
   return (
@@ -33,6 +34,7 @@ const RegistrationPage: React.FC = () => {
           component="img"
           src={loginImage}
           alt="InterviewReady interview preparation"
+          decoding="async"
           sx={{
             position: "absolute",
             inset: 0,
@@ -144,7 +146,9 @@ const RegistrationPage: React.FC = () => {
             },
           }}
         >
-          <RegistrationForm />
+          <AuthGoogleProvider>
+            <RegistrationForm />
+          </AuthGoogleProvider>
         </Box>
       </Box>
     </Box>

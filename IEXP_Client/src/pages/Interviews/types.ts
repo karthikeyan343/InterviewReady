@@ -5,6 +5,10 @@ export interface NewInterviewData {
     | "Resume-Based"
     | "Mixed"
     | "Behavioral";
+  experienceLevel?:
+    | "0–1 years"
+    | "1–3 years"
+    | "3+ years";
   difficulty:
     | "Easy"
     | "Medium"

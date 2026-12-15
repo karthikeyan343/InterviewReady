@@ -11,19 +11,13 @@ export const ModalFooter: React.FC<ModalFooterProps> = ({ onCancel, onCreate }) 
     <Box
       sx={{
         display: "flex",
-        flexDirection: {
-          xs: "row",
-          sm: "row",
-        },
+        flexDirection: "row",
         justifyContent: "flex-end",
         gap: {
           xs: "8px",
           sm: "9px",
         },
-        pt: {
-          xs: "2px",
-          sm: "4px",
-        },
+        pt: "clamp(2px, 0.4dvh, 4px)",
         width: "100%",
       }}
     >
@@ -31,14 +25,8 @@ export const ModalFooter: React.FC<ModalFooterProps> = ({ onCancel, onCreate }) 
         variant="outlined"
         onClick={onCancel}
         sx={{
-          height: {
-            xs: "40px",
-            sm: "40px",
-          },
-          minHeight: {
-            xs: "40px",
-            sm: "40px",
-          },
+          height: "clamp(36px, 5dvh, 42px)",
+          minHeight: "clamp(36px, 5dvh, 42px)",
           px: {
             xs: "14px",
             sm: "17px",
@@ -49,10 +37,7 @@ export const ModalFooter: React.FC<ModalFooterProps> = ({ onCancel, onCreate }) 
           },
           textTransform: "none",
           fontFamily: '"Manrope", sans-serif',
-          fontSize: {
-            xs: "10.5px",
-            sm: "11px",
-          },
+          fontSize: "clamp(10.5px, 1.5dvh, 11.5px)",
           fontWeight: 700,
           borderColor: "#dce2ec",
           color: "#697386",
@@ -70,14 +55,8 @@ export const ModalFooter: React.FC<ModalFooterProps> = ({ onCancel, onCreate }) 
         variant="contained"
         onClick={onCreate}
         sx={{
-          height: {
-            xs: "40px",
-            sm: "40px",
-          },
-          minHeight: {
-            xs: "40px",
-            sm: "40px",
-          },
+          height: "clamp(36px, 5dvh, 42px)",
+          minHeight: "clamp(36px, 5dvh, 42px)",
           px: {
             xs: "15px",
             sm: "18px",
@@ -88,10 +67,7 @@ export const ModalFooter: React.FC<ModalFooterProps> = ({ onCancel, onCreate }) 
           },
           textTransform: "none",
           fontFamily: '"Manrope", sans-serif',
-          fontSize: {
-            xs: "10.5px",
-            sm: "11px",
-          },
+          fontSize: "clamp(10.5px, 1.5dvh, 11.5px)",
           fontWeight: 700,
           boxShadow: "none",
           whiteSpace: "nowrap",

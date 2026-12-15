@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import { protect } from "../middleware/authMiddleware.js";
+import { liveTokenLimiter } from "../middleware/rateLimitMiddleware.js";
 
 import {
   createLiveInterviewToken,
@@ -23,6 +24,7 @@ router.get(
 router.post(
   "/:id/live-token",
   protect,
+  liveTokenLimiter,
   createLiveInterviewToken
 );
 

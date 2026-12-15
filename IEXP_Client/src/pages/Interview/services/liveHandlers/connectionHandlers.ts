@@ -32,9 +32,9 @@ export const createConnectionHandlers = (
 
     ctx.setAiStatus("Thinking");
     await ctx.liveServiceRef.current?.startMicrophone(stream);
-    ctx.liveServiceRef.current?.setSpeakerEnabled(ctx.speakerEnabled);
+    ctx.liveServiceRef.current?.setSpeakerEnabled(ctx.speakerEnabledRef.current);
 
-    if (!ctx.micEnabled) {
+    if (!ctx.micEnabledRef.current) {
       ctx.liveServiceRef.current?.pauseMicrophone();
     }
 
@@ -45,43 +45,65 @@ export const createConnectionHandlers = (
 
     const sessionRole = resumeSessionData?.interview?.role || "";
     const sessionType = resumeSessionData?.interview?.interviewType || "";
+    const sessionExperienceLevel =
+      resumeSessionData?.interview?.experienceLevel || "";
     const sessionDifficulty =
       resumeSessionData?.interview?.difficulty || "";
 
     if (isResume || currentQ > 0) {
+      ctx.geminiSystemInstructionSentRef.current = true;
       const isReStating = Boolean(isResume && currentQ > answeredQ);
       ctx.isReStatingPendingQuestionRef.current = isReStating;
 
+      const validTurns = Array.isArray(resumeSessionData?.turns)
+        ? resumeSessionData.turns.filter(
+            (t) => typeof t.text === "string" && t.text.trim().length > 0
+          )
+        : [];
+
+      const lastAskedQuestionTurn = validTurns
+        .filter((t) => t.speaker === "interviewer" && t.isQuestion === true)
+        .slice(-1)[0];
+
       const lastQ =
+        lastAskedQuestionTurn?.text?.trim() ||
         resumeSessionData?.lastInterviewerTurn ||
         ctx.lastSavedInterviewerTextRef.current ||
         "";
 
-      const previousTurns = Array.isArray(resumeSessionData?.turns)
-        ? resumeSessionData.turns
-            .filter(
-              (t) =>
-                typeof t.text === "string" && t.text.trim().length > 0
-            )
-            .map(
-              (t) =>
-                `${
-                  t.speaker === "interviewer"
-                    ? "AI Interviewer"
-                    : "Candidate"
-                }: "${t.text ? t.text.trim() : ""}"`
-            )
-            .join("\n")
-        : "";
+      const olderTurns = validTurns.length > 12 ? validTurns.slice(0, -12) : [];
+      const earlierQuestions = olderTurns
+        .filter((t) => t.speaker === "interviewer" && t.isQuestion !== false)
+        .map((t, idx) => {
+          const clean = t.text ? t.text.trim().replace(/\s+/g, " ") : "";
+          const snippet =
+            clean.length > 140 ? `${clean.slice(0, 137)}...` : clean;
+          return `${idx + 1}. "${snippet}"`;
+        })
+        .join("\n");
+
+      const previousTurns = validTurns
+        .slice(-12)
+        .map(
+          (t) =>
+            `${
+              t.speaker === "interviewer"
+                ? "AI Interviewer"
+                : "Candidate"
+            }: "${t.text ? t.text.trim() : ""}"`
+        )
+        .join("\n");
 
       const resumePrompt = buildResumePrompt({
         target,
         currentQ,
         answeredQ,
         lastQ,
+        earlierQuestions,
         previousTurns,
         sessionRole,
         sessionType,
+        sessionExperienceLevel,
         sessionDifficulty,
       });
 
@@ -96,6 +118,7 @@ export const createConnectionHandlers = (
         target,
         sessionRole,
         sessionType,
+        sessionExperienceLevel,
         sessionDifficulty,
       });
 

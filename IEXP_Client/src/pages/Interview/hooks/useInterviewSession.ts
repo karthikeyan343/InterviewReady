@@ -44,6 +44,16 @@ export const useInterviewSession = ({
   const [isSavingTurn, setIsSavingTurn] = useState(false);
   const isSavingTurnRef = useRef(false);
   const turnSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const nextClientTurnIdRef = useRef(1);
+  const pendingTurnsRef = useRef<
+    Array<{
+      clientTurnId: number;
+      speaker: "interviewer" | "candidate";
+      text: string;
+      isQuestion: boolean;
+      timestamp: string;
+    }>
+  >([]);
 
   const getApiBaseUrl = () => import.meta.env.VITE_API_BASE_URL;
 
@@ -70,6 +80,14 @@ export const useInterviewSession = ({
     };
   };
 
+  const getPendingTurns = () =>
+    pendingTurnsRef.current.map(({ speaker, text, isQuestion, timestamp }) => ({
+      speaker,
+      text,
+      isQuestion,
+      timestamp,
+    }));
+
   const saveConversationTurn = (
     speaker: "interviewer" | "candidate",
     text: string,
@@ -78,20 +96,32 @@ export const useInterviewSession = ({
     const cleanedText = text.trim();
     if (!id || !cleanedText) return Promise.resolve();
 
+    const clientTurnId = nextClientTurnIdRef.current++;
+    const timestamp = new Date().toISOString();
+    pendingTurnsRef.current.push({
+      clientTurnId,
+      speaker,
+      text: cleanedText,
+      isQuestion,
+      timestamp,
+    });
+
     const task = async () => {
       setIsSavingTurn(true);
       isSavingTurnRef.current = true;
 
       try {
+        const body = JSON.stringify({
+          speaker,
+          text: cleanedText,
+          isQuestion,
+          timestamp,
+        });
         const response = await fetch(`${getApiBaseUrl()}/interviews/${id}/live/turn`, {
           method: "POST",
           headers: getAuthHeaders(),
-          body: JSON.stringify({
-            speaker,
-            text: cleanedText,
-            isQuestion,
-            timestamp: new Date().toISOString(),
-          }),
+          body,
+          keepalive: body.length < 60_000,
         });
 
         if (response.status === 409) {
@@ -108,6 +138,9 @@ export const useInterviewSession = ({
           throw new Error(data.message || "Failed to save interview conversation.");
         }
       } finally {
+        pendingTurnsRef.current = pendingTurnsRef.current.filter(
+          (item) => item.clientTurnId !== clientTurnId,
+        );
         setIsSavingTurn(false);
         isSavingTurnRef.current = false;
       }
@@ -209,6 +242,7 @@ export const useInterviewSession = ({
     isSavingTurn,
     isSavingTurnRef,
     turnSaveQueueRef,
+    getPendingTurns,
     getApiBaseUrl,
     getSessionId,
     getAuthHeaders,

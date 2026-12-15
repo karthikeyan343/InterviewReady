@@ -4,7 +4,8 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { Link } from "react-router-dom";
 
 import LoginForm from "../component/specifiedComponent/auth/LoginForm";
-import loginImage from "../assets/HowItWorksImg.png";
+import { AuthGoogleProvider } from "../component/specifiedComponent/auth/components/AuthGoogleProvider";
+import loginImage from "../assets/HowItWorksImg.webp";
 
 const LoginPage: React.FC = () => {
   return (
@@ -35,6 +36,7 @@ const LoginPage: React.FC = () => {
           component="img"
           src={loginImage}
           alt="InterviewReady interview preparation"
+          decoding="async"
           sx={{
             position: "absolute",
             inset: 0,
@@ -237,7 +239,9 @@ const LoginPage: React.FC = () => {
             },
           }}
         >
-          <LoginForm />
+          <AuthGoogleProvider>
+            <LoginForm />
+          </AuthGoogleProvider>
         </Box>
       </Box>
     </Box>

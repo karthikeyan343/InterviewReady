@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { clearAllUserCache } from "../../../../services/apiQueries";
 
 export const useLogin = () => {
   const navigate = useNavigate();
@@ -58,6 +59,7 @@ export const useLogin = () => {
         return;
       }
 
+      clearAllUserCache();
       localStorage.setItem("token", data.token);
 
       if (data.user) {
@@ -104,6 +106,7 @@ export const useLogin = () => {
         return;
       }
 
+      clearAllUserCache();
       localStorage.setItem("token", data.token);
 
       if (data.user) {

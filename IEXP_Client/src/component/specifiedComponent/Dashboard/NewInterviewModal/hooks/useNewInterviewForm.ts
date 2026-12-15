@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { useResume } from "../../../../../services/apiQueries";
-import type { DifficultyLevel, InterviewType, NewInterviewModalProps } from "../types";
+import type {
+  DifficultyLevel,
+  ExperienceLevel,
+  InterviewType,
+  NewInterviewModalProps,
+} from "../types";
 
 export const useNewInterviewForm = ({
   onClose,
@@ -9,6 +14,8 @@ export const useNewInterviewForm = ({
   const { data: resumeData, isLoading: resumeLoading } = useResume();
   const [role, setRole] = useState("");
   const [interviewType, setInterviewType] = useState<InterviewType>("Mixed");
+  const [experienceLevel, setExperienceLevel] =
+    useState<ExperienceLevel>("0–1 years");
   const [difficulty, setDifficulty] = useState<DifficultyLevel>("Easy");
   const [error, setError] = useState("");
 
@@ -33,6 +40,7 @@ export const useNewInterviewForm = ({
       await onCreate?.({
         role: cleanedRole,
         interviewType,
+        experienceLevel,
         difficulty,
       });
     } catch (err) {
@@ -48,6 +56,7 @@ export const useNewInterviewForm = ({
     setError("");
     setRole("");
     setInterviewType("Mixed");
+    setExperienceLevel("0–1 years");
     setDifficulty("Easy");
     onClose();
   };
@@ -57,6 +66,8 @@ export const useNewInterviewForm = ({
     setRole,
     interviewType,
     setInterviewType,
+    experienceLevel,
+    setExperienceLevel,
     difficulty,
     setDifficulty,
     error,

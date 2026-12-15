@@ -7,7 +7,15 @@ export const queryClient = new QueryClient({
       gcTime: 10 * 60 * 1000, // 10 minutes cache retention
       refetchOnWindowFocus: false,
       refetchOnReconnect: true,
-      retry: 1,
+      retry: (failureCount, error) => {
+        if (error && typeof error === "object" && "status" in error) {
+          const status = Number((error as { status: unknown }).status);
+          if (status >= 400 && status < 500) {
+            return false;
+          }
+        }
+        return failureCount < 1;
+      },
     },
   },
 });

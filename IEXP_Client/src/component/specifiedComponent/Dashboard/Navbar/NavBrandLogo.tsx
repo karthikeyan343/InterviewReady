@@ -1,7 +1,7 @@
 import React from "react";
 import { Box } from "@mui/material";
 import { useLocation, useNavigate } from "react-router-dom";
-import logo from "../../../../assets/LogoIR.png";
+import logo from "../../../../assets/LogoIR.webp";
 
 export const NavBrandLogo: React.FC = () => {
   const navigate = useNavigate();

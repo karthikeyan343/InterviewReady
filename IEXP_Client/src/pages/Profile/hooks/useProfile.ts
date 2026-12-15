@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import type { DashboardData, User } from "../types";
+import { useDashboardData } from "../../../services/apiQueries";
+import type { User } from "../types";
 
 export const useProfile = () => {
   const navigate = useNavigate();
@@ -16,44 +17,8 @@ export const useProfile = () => {
     }
     return null;
   });
-  const [dashboardData, setDashboardData] = useState<DashboardData | null>(null);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-
-    if (!token) {
-      navigate("/login");
-      return;
-    }
-
-    const fetchProfileData = async () => {
-      try {
-        const response = await fetch(
-          `${import.meta.env.VITE_API_BASE_URL}/interviews/dashboard`,
-          {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch profile data.");
-        }
-
-        const data: DashboardData = await response.json();
-        setDashboardData(data);
-      } catch (error) {
-        console.error("Profile data error:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    void fetchProfileData();
-  }, [navigate]);
+  const { data: dashboardData, isLoading: loading } = useDashboardData();
 
   const displayName = user?.name?.trim() || "User";
   const email = user?.email?.trim() || "Email not available";

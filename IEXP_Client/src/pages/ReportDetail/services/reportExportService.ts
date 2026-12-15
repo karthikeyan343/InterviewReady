@@ -4,6 +4,7 @@ interface ExportReportOptions {
   report: InterviewReport;
   conversation?: ConversationTurn[];
   role?: string;
+  experienceLevel?: string;
   difficulty?: string;
 }
 
@@ -11,6 +12,7 @@ export function generateReportMarkdown({
   report,
   conversation = [],
   role = "Software Engineer",
+  experienceLevel,
   difficulty = "Medium",
 }: ExportReportOptions): string {
   const dateStr = new Date(report.createdAt || Date.now()).toLocaleDateString("en-US", {
@@ -20,7 +22,7 @@ export function generateReportMarkdown({
   });
 
   let md = `# Interview Performance Report & Full Transcript\n\n`;
-  md += `**Role:** ${role} | **Difficulty:** ${difficulty} | **Date:** ${dateStr}\n`;
+  md += `**Role:** ${role} | ${experienceLevel ? `**Experience:** ${experienceLevel} | ` : ""}**Difficulty:** ${difficulty} | **Date:** ${dateStr}\n`;
   md += `**Overall Score:** ${report.overallScore}%\n\n`;
 
   md += `## Score Breakdown\n`;
@@ -96,6 +98,7 @@ export function exportReportToPdfPrint({
   report,
   conversation = [],
   role = "Software Engineer",
+  experienceLevel,
   difficulty = "Medium",
 }: ExportReportOptions): void {
   const dateStr = new Date(report.createdAt || Date.now()).toLocaleDateString("en-US", {
@@ -242,7 +245,7 @@ export function exportReportToPdfPrint({
         <div class="header">
           <div>
             <h1 class="title">Interview Performance & Transcript</h1>
-            <div class="subtitle">Role: <strong>${escapeHtml(role)}</strong> &bull; Difficulty: <strong>${escapeHtml(difficulty)}</strong> &bull; Date: <strong>${escapeHtml(dateStr)}</strong></div>
+            <div class="subtitle">Role: <strong>${escapeHtml(role)}</strong>${experienceLevel ? ` &bull; Experience: <strong>${escapeHtml(experienceLevel)}</strong>` : ""} &bull; Difficulty: <strong>${escapeHtml(difficulty)}</strong> &bull; Date: <strong>${escapeHtml(dateStr)}</strong></div>
           </div>
           <div class="score-hero">
             <div class="score-hero-val">${report.overallScore}%</div>

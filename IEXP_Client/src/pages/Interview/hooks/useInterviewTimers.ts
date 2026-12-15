@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 const CANDIDATE_NO_ANSWER_REMINDER_SECONDS = 15;
 
@@ -21,28 +21,61 @@ export const useInterviewTimers = ({
   isCandidateSpeakingTurnRef,
   onShowHighDemandModal,
 }: UseInterviewTimersOptions) => {
-  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const elapsedSecondsRef = useRef(0);
+  const elapsedListenersRef = useRef(new Set<() => void>());
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const [candidateCountdown, setCandidateCountdown] = useState<number | null>(null);
+  const candidateCountdownRef = useRef<number | null>(null);
+  const countdownListenersRef = useRef(new Set<() => void>());
   const candidateNoAnswerTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const candidateCountdownIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [showNoAnswerReminderModal, setShowNoAnswerReminderModal] = useState(false);
 
   const [idleProcessingNotice, setIdleProcessingNotice] = useState("");
   const geminiIdleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const geminiRecoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const geminiMeaningfulProgressRef = useRef(false);
+
+  const notifyElapsed = useCallback(() => {
+    elapsedListenersRef.current.forEach((listener) => listener());
+  }, []);
+
+  const notifyCountdown = useCallback(() => {
+    countdownListenersRef.current.forEach((listener) => listener());
+  }, []);
+
+  const setElapsedSeconds = useCallback((seconds: number) => {
+    elapsedSecondsRef.current = seconds;
+    notifyElapsed();
+  }, [notifyElapsed]);
+
+  const subscribeElapsed = useCallback((listener: () => void) => {
+    elapsedListenersRef.current.add(listener);
+    return () => {
+      elapsedListenersRef.current.delete(listener);
+    };
+  }, []);
+
+  const getElapsedSnapshot = useCallback(() => elapsedSecondsRef.current, []);
+
+  const setCandidateCountdownValue = useCallback((value: number | null) => {
+    candidateCountdownRef.current = value;
+    notifyCountdown();
+  }, [notifyCountdown]);
+
+  const subscribeCountdown = useCallback((listener: () => void) => {
+    countdownListenersRef.current.add(listener);
+    return () => {
+      countdownListenersRef.current.delete(listener);
+    };
+  }, []);
+
+  const getCountdownSnapshot = useCallback(() => candidateCountdownRef.current, []);
 
   const startElapsedTimer = () => {
     if (!timerRef.current) {
       timerRef.current = setInterval(() => {
-        setElapsedSeconds((prev) => {
-          const next = prev + 1;
-          elapsedSecondsRef.current = next;
-          return next;
-        });
+        elapsedSecondsRef.current += 1;
+        notifyElapsed();
       }, 1000);
     }
   };
@@ -63,7 +96,9 @@ export const useInterviewTimers = ({
       clearInterval(candidateCountdownIntervalRef.current);
       candidateCountdownIntervalRef.current = null;
     }
-    setCandidateCountdown(null);
+    if (candidateCountdownRef.current !== null) {
+      setCandidateCountdownValue(null);
+    }
   };
 
   const startCandidateNoAnswerTimeout = () => {
@@ -78,13 +113,13 @@ export const useInterviewTimers = ({
       return;
     }
 
-    setCandidateCountdown(CANDIDATE_NO_ANSWER_REMINDER_SECONDS);
+    setCandidateCountdownValue(CANDIDATE_NO_ANSWER_REMINDER_SECONDS);
     let remaining = CANDIDATE_NO_ANSWER_REMINDER_SECONDS;
 
     candidateCountdownIntervalRef.current = setInterval(() => {
       remaining -= 1;
       if (remaining >= 0) {
-        setCandidateCountdown(remaining);
+        setCandidateCountdownValue(remaining);
       } else {
         if (candidateCountdownIntervalRef.current) {
           clearInterval(candidateCountdownIntervalRef.current);
@@ -112,10 +147,6 @@ export const useInterviewTimers = ({
     if (geminiIdleTimerRef.current) {
       clearTimeout(geminiIdleTimerRef.current);
       geminiIdleTimerRef.current = null;
-    }
-    if (geminiRecoveryTimerRef.current) {
-      clearTimeout(geminiRecoveryTimerRef.current);
-      geminiRecoveryTimerRef.current = null;
     }
     setIdleProcessingNotice("");
   };
@@ -146,12 +177,14 @@ export const useInterviewTimers = ({
   };
 
   return {
-    elapsedSeconds,
     setElapsedSeconds,
     elapsedSecondsRef,
+    subscribeElapsed,
+    getElapsedSnapshot,
     startElapsedTimer,
     stopElapsedTimer,
-    candidateCountdown,
+    subscribeCountdown,
+    getCountdownSnapshot,
     showNoAnswerReminderModal,
     setShowNoAnswerReminderModal,
     startCandidateNoAnswerTimeout,

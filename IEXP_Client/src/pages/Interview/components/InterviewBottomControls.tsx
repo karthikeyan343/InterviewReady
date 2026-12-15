@@ -22,7 +22,7 @@ interface InterviewBottomControlsProps {
   onEndInterview: () => void;
 }
 
-export const InterviewBottomControls: React.FC<InterviewBottomControlsProps> = ({
+export const InterviewBottomControls: React.FC<InterviewBottomControlsProps> = React.memo(({
   micEnabled,
   cameraEnabled,
   speakerEnabled,
@@ -280,5 +280,5 @@ export const InterviewBottomControls: React.FC<InterviewBottomControlsProps> = (
       </Typography>
     </Box>
   );
-};
+});
 

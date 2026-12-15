@@ -6,6 +6,7 @@ import CodeOutlinedIcon from "@mui/icons-material/CodeOutlined";
 import PsychologyOutlinedIcon from "@mui/icons-material/PsychologyOutlined";
 import RecordVoiceOverOutlinedIcon from "@mui/icons-material/RecordVoiceOverOutlined";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
+import WorkHistoryOutlinedIcon from "@mui/icons-material/WorkHistoryOutlined";
 import type { InterviewItem } from "../types";
 import { formatDateTime, getScoreLabel, getScoreMessage } from "../utils";
 import { ScoreBar } from "./ScoreBar";
@@ -37,6 +38,15 @@ export const ScoreOverviewCard: React.FC<ScoreOverviewCardProps> = ({
       value: interview.interviewType,
       icon: <RecordVoiceOverOutlinedIcon />,
     },
+    ...(interview.experienceLevel
+      ? [
+          {
+            label: "Experience Level",
+            value: interview.experienceLevel,
+            icon: <WorkHistoryOutlinedIcon />,
+          },
+        ]
+      : []),
     {
       label: "Difficulty Level",
       value: interview.difficulty,

@@ -4,11 +4,12 @@ import type { InteractiveAvatarProps } from "./types";
 import { useAvatarCanvas } from "./hooks/useAvatarCanvas";
 import AvatarStatusBadge from "./components/AvatarStatusBadge";
 
-export const InteractiveAvatar: React.FC<InteractiveAvatarProps> = ({
+export const InteractiveAvatar: React.FC<InteractiveAvatarProps> = React.memo(({
   status,
   audioLevel = 0,
+  audioLevelRef,
 }) => {
-  const { canvasRef, containerRef } = useAvatarCanvas(status, audioLevel);
+  const { canvasRef, containerRef } = useAvatarCanvas(status, audioLevel, audioLevelRef);
 
   return (
     <Box
@@ -41,6 +42,6 @@ export const InteractiveAvatar: React.FC<InteractiveAvatarProps> = ({
       <AvatarStatusBadge status={status} />
     </Box>
   );
-};
+});
 
 export default InteractiveAvatar;

@@ -1,5 +1,10 @@
 import supabase from "../config/supabase.js";
 
+let lastSupabaseStatus: "connected" | "unreachable" | "unknown" = "unknown";
+
+export const getLastSupabaseStatus = (): "connected" | "unreachable" | "unknown" =>
+  lastSupabaseStatus;
+
 /**
  * Pings Supabase Storage to keep the project active and verify connectivity.
  * Returns true if active, false otherwise.
@@ -9,14 +14,17 @@ export const pingSupabase = async (): Promise<boolean> => {
     const { error } = await supabase.storage.listBuckets();
 
     if (error) {
+      lastSupabaseStatus = "unreachable";
       console.warn(
         `[Supabase Keep-Alive] Project response error (may be paused or credentials invalid): ${error.message}`
       );
       return false;
     }
 
+    lastSupabaseStatus = "connected";
     return true;
   } catch (err) {
+    lastSupabaseStatus = "unreachable";
     console.warn(
       `[Supabase Keep-Alive] Ping failed:`,
       err instanceof Error ? err.message : err

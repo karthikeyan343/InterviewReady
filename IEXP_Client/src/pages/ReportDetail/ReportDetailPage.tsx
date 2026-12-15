@@ -1,9 +1,9 @@
-import React, { useState } from "react";
+import React from "react";
 import { Box, Button, CircularProgress } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useNavigate, useParams } from "react-router-dom";
 import DashboardNavbar from "../../component/specifiedComponent/Dashboard/DashboardNavbar";
-import { useInterviewReport, retryReportGeneration } from "../../services/apiQueries";
+import { useInterviewReport, useRetryReportMutation } from "../../services/apiQueries";
 import type { InterviewReport } from "../../services/apiQueries";
 import { ReportNotRequiredState } from "./components/ReportNotRequiredState";
 import { ReportProcessingState } from "./components/ReportProcessingState";
@@ -16,29 +16,25 @@ import { InterviewTranscriptSection } from "./components/InterviewTranscriptSect
 export const ReportDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const [retrying, setRetrying] = useState(false);
-  const [retryError, setRetryError] = useState<string | null>(null);
 
   const { data, isLoading: loading, error: queryError } = useInterviewReport(id);
+  const retryReportMutation = useRetryReportMutation();
   const report: InterviewReport | null = data?.report ?? null;
   const error = queryError
     ? queryError instanceof Error
       ? queryError.message
       : "Failed to load report."
     : "";
+  const retrying = retryReportMutation.isPending;
+  const retryError = retryReportMutation.error
+    ? retryReportMutation.error instanceof Error
+      ? retryReportMutation.error.message
+      : "Failed to retry report generation."
+    : null;
 
   const handleRetry = async () => {
-    if (!id || retrying) return;
-    setRetrying(true);
-    setRetryError(null);
-    try {
-      await retryReportGeneration(id);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to retry report generation.";
-      setRetryError(msg);
-    } finally {
-      setRetrying(false);
-    }
+    if (!id || retryReportMutation.isPending) return;
+    await retryReportMutation.mutateAsync(id).catch(() => undefined);
   };
 
   const backToReportsBtn = (

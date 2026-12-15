@@ -21,7 +21,7 @@ interface InterviewModalsProps {
   onAnswerNow: () => void;
 }
 
-export const InterviewModals: React.FC<InterviewModalsProps> = ({
+export const InterviewModals: React.FC<InterviewModalsProps> = React.memo(({
   showLeaveModal,
   showEndEarlyModal,
   showHighDemandModal,
@@ -66,5 +66,5 @@ export const InterviewModals: React.FC<InterviewModalsProps> = ({
       />
     </>
   );
-};
+});
 

@@ -5,6 +5,8 @@ import { getInterviewQuestionLimit } from "../../utils/interviewConfig.js";
 import {
   SessionConflictError,
   SESSION_HEARTBEAT_TIMEOUT_MS,
+  PendingConversationTurn,
+  InterviewSessionStats,
   StartLiveInterviewResult,
   SaveLiveConversationTurnResult,
   LiveInterviewSessionResult,
@@ -15,6 +17,25 @@ export const isAnsweredCandidateTurn = (turn: { speaker: string; text: string })
   if (turn.speaker !== "candidate") return false;
   const text = turn.text.trim().toLowerCase();
   return text.length > 0 && !text.startsWith("[skipped") && !text.startsWith("[no answer");
+};
+
+const computeSessionStats = (
+  turns: Array<{ speaker: string; text: string; isQuestion?: boolean }>,
+  questionLimit: number,
+  activeDurationSeconds = 0
+): InterviewSessionStats => {
+  const currentQuestion = turns.filter(
+    (turn) => turn.speaker === "interviewer" && turn.isQuestion === true
+  ).length;
+  const answeredCount = turns.filter(isAnsweredCandidateTurn).length;
+
+  return {
+    totalQuestions: questionLimit,
+    currentQuestion,
+    answeredCount,
+    minimumRequiredAnswers: Math.ceil(questionLimit * 0.5),
+    activeDurationSeconds,
+  };
 };
 
 export const startLiveInterview = async ({
@@ -38,8 +59,9 @@ export const startLiveInterview = async ({
   }
 
   const effectiveSessionId = await verifyAndAcquireSession(interview, sessionId, deviceId);
+  const wasNotStarted = interview.status === "Not Started";
 
-  if (interview.status === "Not Started") {
+  if (wasNotStarted) {
     interview.status = "In Progress";
     interview.startedAt = new Date();
     await interview.save();
@@ -54,8 +76,6 @@ export const startLiveInterview = async ({
     console.log(
       `[Live Interview] Interview ${interviewId} resumed from Left status with session ${effectiveSessionId}`
     );
-  } else {
-    await interview.save();
   }
 
   if (interview.status !== "In Progress") {
@@ -65,18 +85,34 @@ export const startLiveInterview = async ({
   }
 
   const questionLimit = getInterviewQuestionLimit(interview.difficulty);
+  const activeDurationSeconds = interview.activeDurationSeconds || 0;
+  const existingTurns = wasNotStarted
+    ? []
+    : await LiveInterviewTurn.find({
+        interviewId: interview._id,
+      })
+        .select("speaker text isQuestion")
+        .lean();
+
+  const stats = computeSessionStats(
+    existingTurns,
+    questionLimit,
+    activeDurationSeconds
+  );
 
   return {
     interview: {
       id: interview._id,
       role: interview.role,
       interviewType: interview.interviewType,
+      ...(interview.experienceLevel ? { experienceLevel: interview.experienceLevel } : {}),
       difficulty: interview.difficulty,
       questionLimit,
       status: interview.status,
       startedAt: interview.startedAt,
-      activeDurationSeconds: interview.activeDurationSeconds || 0,
+      activeDurationSeconds,
     },
+    stats,
     sessionId: effectiveSessionId,
   };
 };
@@ -125,42 +161,37 @@ export const saveLiveConversationTurn = async ({
     }
   }
 
-  // Atomically update heartbeat without racing on full document save
-  await Interview.updateOne(
-    {
-      _id: interview._id,
-      userId: interview.userId,
-    },
-    {
-      $set: {
-        activeSessionLastHeartbeat: now,
-        ...(sessionId && (!interview.activeSessionId || isExpired)
-          ? { activeSessionId: sessionId }
-          : {}),
-      },
-    }
-  );
-
   const cleanedText = text.trim();
 
   if (!cleanedText) {
-    throw new Error(
-      "Conversation text cannot be empty."
-    );
+    throw new Error("Conversation text cannot be empty.");
   }
 
-  const lastTurn = await LiveInterviewTurn.findOne({
-    interviewId: interview._id,
-  }).sort({
-    sequence: -1,
-  });
+  const [, lastTurn] = await Promise.all([
+    Interview.updateOne(
+      {
+        _id: interview._id,
+        userId: interview.userId,
+      },
+      {
+        $set: {
+          activeSessionLastHeartbeat: now,
+          ...(sessionId && (!interview.activeSessionId || isExpired)
+            ? { activeSessionId: sessionId }
+            : {}),
+        },
+      }
+    ),
+    LiveInterviewTurn.findOne({
+      interviewId: interview._id,
+    })
+      .sort({ sequence: -1 })
+      .select("sequence speaker text")
+      .lean(),
+  ]);
 
   // Prevent consecutive duplicate turns from same speaker with identical text
   if (lastTurn && lastTurn.speaker === speaker && lastTurn.text === cleanedText) {
-    const totalTurns = await LiveInterviewTurn.countDocuments({
-      interviewId: interview._id,
-    });
-
     console.log(
       `[Live Interview] Skipping duplicate ${speaker} turn #${lastTurn.sequence}`
     );
@@ -171,7 +202,7 @@ export const saveLiveConversationTurn = async ({
       sequence: lastTurn.sequence,
       turnId: lastTurn._id as mongoose.Types.ObjectId,
       text: cleanedText,
-      totalTurns,
+      totalTurns: lastTurn.sequence,
     };
   }
 
@@ -194,17 +225,29 @@ export const saveLiveConversationTurn = async ({
       if (err?.code === 11000 && attempt < maxAttempts) {
         const latestTurn = await LiveInterviewTurn.findOne({
           interviewId: interview._id,
-        }).sort({ sequence: -1 });
+        })
+          .sort({ sequence: -1 })
+          .select("sequence speaker text")
+          .lean();
+        if (latestTurn && latestTurn.speaker === speaker && latestTurn.text === cleanedText) {
+          console.log(
+            `[Live Interview] Skipping concurrent duplicate ${speaker} turn #${latestTurn.sequence}`
+          );
+          return {
+            saved: true,
+            speaker,
+            sequence: latestTurn.sequence,
+            turnId: latestTurn._id as mongoose.Types.ObjectId,
+            text: cleanedText,
+            totalTurns: latestTurn.sequence,
+          };
+        }
         sequence = latestTurn ? latestTurn.sequence + 1 : sequence + 1;
       } else {
         throw err;
       }
     }
   }
-
-  const totalTurns = await LiveInterviewTurn.countDocuments({
-    interviewId: interview._id,
-  });
 
   console.log(
     `[Live Interview] Saved ${speaker} turn #${sequence}`
@@ -216,8 +259,66 @@ export const saveLiveConversationTurn = async ({
     sequence,
     turnId: turn._id,
     text: cleanedText,
-    totalTurns,
+    totalTurns: sequence,
   };
+};
+
+export const sanitizePendingTurns = (
+  rawPendingTurns: unknown
+): PendingConversationTurn[] => {
+  if (!Array.isArray(rawPendingTurns) || rawPendingTurns.length === 0) {
+    return [];
+  }
+
+  return rawPendingTurns
+    .slice(0, 20)
+    .filter(
+      (item): item is PendingConversationTurn =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        ((item as PendingConversationTurn).speaker === "interviewer" ||
+          (item as PendingConversationTurn).speaker === "candidate") &&
+        typeof (item as PendingConversationTurn).text === "string" &&
+        (item as PendingConversationTurn).text.trim().length > 0 &&
+        typeof (item as PendingConversationTurn).isQuestion === "boolean"
+    )
+    .map((item) => ({
+      speaker: item.speaker,
+      text: item.text.trim(),
+      isQuestion: item.isQuestion,
+      timestamp:
+        typeof item.timestamp === "string" || item.timestamp instanceof Date
+          ? item.timestamp
+          : undefined,
+    }));
+};
+
+export const flushPendingTurns = async ({
+  interviewId,
+  userId,
+  sessionId,
+  pendingTurns,
+}: {
+  interviewId: string;
+  userId: string;
+  sessionId?: string;
+  pendingTurns?: PendingConversationTurn[];
+}): Promise<void> => {
+  if (!pendingTurns || pendingTurns.length === 0) {
+    return;
+  }
+
+  for (const turn of pendingTurns) {
+    await saveLiveConversationTurn({
+      interviewId,
+      userId,
+      sessionId,
+      speaker: turn.speaker,
+      text: turn.text,
+      timestamp: turn.timestamp,
+      isQuestion: turn.isQuestion,
+    });
+  }
 };
 
 export const getLiveInterviewSession = async ({
@@ -242,11 +343,11 @@ export const getLiveInterviewSession = async ({
     sequence: 1,
   });
 
-  const questionTurns = turns.filter(
-    (turn) => turn.speaker === "interviewer" && turn.isQuestion === true
+  const stats = computeSessionStats(
+    turns,
+    questionLimit,
+    interview.activeDurationSeconds || 0
   );
-
-  const candidateAnsweredTurns = turns.filter(isAnsweredCandidateTurn);
   const interviewerTurns = turns.filter((t) => t.speaker === "interviewer");
   const candidateTurnList = turns.filter((t) => t.speaker === "candidate");
 
@@ -258,6 +359,7 @@ export const getLiveInterviewSession = async ({
       id: interview._id,
       role: interview.role,
       interviewType: interview.interviewType,
+      ...(interview.experienceLevel ? { experienceLevel: interview.experienceLevel } : {}),
       difficulty: interview.difficulty as "Easy" | "Medium" | "Hard",
       questionLimit,
       status: interview.status,
@@ -265,13 +367,7 @@ export const getLiveInterviewSession = async ({
       endedAt: interview.endedAt,
       activeDurationSeconds: interview.activeDurationSeconds || 0,
     },
-    stats: {
-      totalQuestions: questionLimit,
-      currentQuestion: questionTurns.length,
-      answeredCount: candidateAnsweredTurns.length,
-      minimumRequiredAnswers: Math.ceil(questionLimit * 0.5),
-      activeDurationSeconds: interview.activeDurationSeconds || 0,
-    },
+    stats,
     turns: turns.map((t) => ({
       sequence: t.sequence,
       speaker: t.speaker,

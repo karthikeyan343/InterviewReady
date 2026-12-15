@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Box, useTheme, useMediaQuery } from "@mui/material";
 import { useNavigate, useParams } from "react-router-dom";
 
@@ -31,8 +31,8 @@ export const InterviewPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const geminiAudioLevelRef = useRef(0);
   const [aiStatus, setAiStatus] = useState<AiStatus>("Listening");
-  const [geminiAudioLevel, setGeminiAudioLevel] = useState(0);
 
   const [totalQuestions, setTotalQuestions] = useState(0);
   const totalQuestionsRef = useRef(20);
@@ -107,6 +107,7 @@ export const InterviewPage: React.FC = () => {
     streamRef: media.streamRef,
     liveServiceRef,
     geminiSpeakingRef,
+    geminiAudioLevelRef,
     startedRef,
     interviewCompletedRef,
     candidateTurnFinalizedForCurrentQuestionRef,
@@ -123,13 +124,12 @@ export const InterviewPage: React.FC = () => {
     geminiSystemInstructionSentRef,
     geminiMeaningfulProgressRef: timers.geminiMeaningfulProgressRef,
     isLeavingRef,
-    speakerEnabled: media.speakerEnabled,
-    micEnabled: media.micEnabled,
+    speakerEnabledRef: media.speakerEnabledRef,
+    micEnabledRef: media.micEnabledRef,
     setAiStatus,
     setCandidateTranscript,
     setInterviewerTranscript,
     setCurrentQuestion,
-    setGeminiAudioLevel,
     setError,
     clearCandidateNoAnswerTimeout: timers.clearCandidateNoAnswerTimeout,
     startCandidateNoAnswerTimeout: timers.startCandidateNoAnswerTimeout,
@@ -235,7 +235,22 @@ export const InterviewPage: React.FC = () => {
     }
   }, [ops.showLeaveModal, ops.showEndEarlyModal]);
 
-  const handleAnswerNow = () => {
+  const { setShowLeaveModal, setShowEndEarlyModal } = ops;
+
+  const handleCloseLeaveModal = useCallback(() => {
+    setShowLeaveModal(false);
+  }, [setShowLeaveModal]);
+
+  const handleCloseEndEarlyModal = useCallback(() => {
+    setShowEndEarlyModal(false);
+  }, [setShowEndEarlyModal]);
+
+  const handleReturnToDashboard = useCallback(() => {
+    setShowHighDemandModal(false);
+    navigate("/dashboard", { replace: true });
+  }, [navigate]);
+
+  const handleAnswerNow = useCallback(() => {
     timers.setShowNoAnswerReminderModal(false);
     if (
       !interviewCompletedRef.current &&
@@ -247,7 +262,7 @@ export const InterviewPage: React.FC = () => {
       }
       timers.startCandidateNoAnswerTimeout();
     }
-  };
+  }, [media.micEnabled, timers]);
 
   if (!started) {
     return (
@@ -292,14 +307,15 @@ export const InterviewPage: React.FC = () => {
         idleProcessingNotice={timers.idleProcessingNotice}
         reconnecting={ops.reconnecting}
         reconnectNotice={ops.reconnectNotice}
-        elapsedSeconds={timers.elapsedSeconds}
+        subscribeElapsed={timers.subscribeElapsed}
+        getElapsedSnapshot={timers.getElapsedSnapshot}
       />
 
       {isMobile ? (
         <MobileConversationStage
           videoRef={media.videoRef}
           aiStatus={aiStatus}
-          geminiAudioLevel={geminiAudioLevel}
+          geminiAudioLevelRef={geminiAudioLevelRef}
           totalQuestions={totalQuestions}
           currentQuestion={currentQuestion}
           cameraEnabled={media.cameraEnabled}
@@ -307,7 +323,8 @@ export const InterviewPage: React.FC = () => {
           micEnabled={media.micEnabled}
           interviewerTranscript={interviewerTranscript}
           candidateTranscript={candidateTranscript}
-          candidateCountdown={timers.candidateCountdown}
+          subscribeCountdown={timers.subscribeCountdown}
+          getCountdownSnapshot={timers.getCountdownSnapshot}
           isGeminiSpeaking={aiStatus === "Speaking"}
           isSavingTurn={session.isSavingTurn}
         />
@@ -315,7 +332,7 @@ export const InterviewPage: React.FC = () => {
         <DesktopConversationStage
           videoRef={media.videoRef}
           aiStatus={aiStatus}
-          geminiAudioLevel={geminiAudioLevel}
+          geminiAudioLevelRef={geminiAudioLevelRef}
           totalQuestions={totalQuestions}
           currentQuestion={currentQuestion}
           cameraEnabled={media.cameraEnabled}
@@ -323,7 +340,8 @@ export const InterviewPage: React.FC = () => {
           micEnabled={media.micEnabled}
           interviewerTranscript={interviewerTranscript}
           candidateTranscript={candidateTranscript}
-          candidateCountdown={timers.candidateCountdown}
+          subscribeCountdown={timers.subscribeCountdown}
+          getCountdownSnapshot={timers.getCountdownSnapshot}
           isGeminiSpeaking={aiStatus === "Speaking"}
           isSavingTurn={session.isSavingTurn}
           isCompletingInterview={isCompletingInterview}
@@ -350,14 +368,11 @@ export const InterviewPage: React.FC = () => {
         showNoAnswerReminderModal={timers.showNoAnswerReminderModal}
         answeredCount={answeredCount}
         totalQuestions={totalQuestions}
-        onCloseLeaveModal={() => ops.setShowLeaveModal(false)}
+        onCloseLeaveModal={handleCloseLeaveModal}
         onConfirmLeave={ops.handleConfirmLeave}
-        onCloseEndEarlyModal={() => ops.setShowEndEarlyModal(false)}
+        onCloseEndEarlyModal={handleCloseEndEarlyModal}
         onConfirmEndAnyway={ops.handleConfirmEndAnyway}
-        onReturnToDashboard={() => {
-          setShowHighDemandModal(false);
-          navigate("/dashboard", { replace: true });
-        }}
+        onReturnToDashboard={handleReturnToDashboard}
         onAnswerNow={handleAnswerNow}
       />
     </Box>

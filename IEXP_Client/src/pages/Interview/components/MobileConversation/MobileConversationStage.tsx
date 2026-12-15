@@ -7,7 +7,7 @@ import MobileLiveConversationCard from "./MobileLiveConversationCard";
 export interface MobileConversationStageProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   aiStatus: AiStatus;
-  geminiAudioLevel: number;
+  geminiAudioLevelRef: React.RefObject<number>;
   totalQuestions: number;
   currentQuestion: number;
   cameraEnabled: boolean;
@@ -15,15 +15,16 @@ export interface MobileConversationStageProps {
   micEnabled: boolean;
   interviewerTranscript: string;
   candidateTranscript: string;
-  candidateCountdown: number | null;
+  subscribeCountdown: (listener: () => void) => () => void;
+  getCountdownSnapshot: () => number | null;
   isGeminiSpeaking: boolean;
   isSavingTurn: boolean;
 }
 
-export const MobileConversationStage: React.FC<MobileConversationStageProps> = ({
+export const MobileConversationStage: React.FC<MobileConversationStageProps> = React.memo(({
   videoRef,
   aiStatus,
-  geminiAudioLevel,
+  geminiAudioLevelRef,
   totalQuestions,
   currentQuestion,
   cameraEnabled,
@@ -31,7 +32,8 @@ export const MobileConversationStage: React.FC<MobileConversationStageProps> = (
   micEnabled,
   interviewerTranscript,
   candidateTranscript,
-  candidateCountdown,
+  subscribeCountdown,
+  getCountdownSnapshot,
   isGeminiSpeaking,
   isSavingTurn,
 }) => {
@@ -51,7 +53,7 @@ export const MobileConversationStage: React.FC<MobileConversationStageProps> = (
       <MobileVideoStage
         videoRef={videoRef}
         aiStatus={aiStatus}
-        geminiAudioLevel={geminiAudioLevel}
+        geminiAudioLevelRef={geminiAudioLevelRef}
         totalQuestions={totalQuestions}
         currentQuestion={currentQuestion}
         cameraEnabled={cameraEnabled}
@@ -62,12 +64,13 @@ export const MobileConversationStage: React.FC<MobileConversationStageProps> = (
       <MobileLiveConversationCard
         interviewerTranscript={interviewerTranscript}
         candidateTranscript={candidateTranscript}
-        candidateCountdown={candidateCountdown}
+        subscribeCountdown={subscribeCountdown}
+        getCountdownSnapshot={getCountdownSnapshot}
         isGeminiSpeaking={isGeminiSpeaking}
         isSavingTurn={isSavingTurn}
       />
     </Box>
   );
-};
+});
 
 export default MobileConversationStage;

@@ -1,5 +1,5 @@
 import React from "react";
-import { Box, Divider, LinearProgress, Typography } from "@mui/material";
+import { Box, Chip, Divider, LinearProgress, Typography } from "@mui/material";
 import CodeOutlinedIcon from "@mui/icons-material/CodeOutlined";
 import PsychologyOutlinedIcon from "@mui/icons-material/PsychologyOutlined";
 import RecordVoiceOverOutlinedIcon from "@mui/icons-material/RecordVoiceOverOutlined";
@@ -66,6 +66,34 @@ export const ReportHeaderCard: React.FC<ReportHeaderCardProps> = ({ report }) =>
           >
             AI-generated analysis of your interview performance
           </Typography>
+
+          {(report.role || report.interviewType || report.experienceLevel || report.difficulty) && (
+            <Box
+              sx={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 0.8,
+                mt: 1.5,
+              }}
+            >
+              {report.role && (
+                <Chip
+                  label={report.role}
+                  size="small"
+                  sx={{ fontWeight: 700, backgroundColor: "#edf4ff", color: "#1677e8" }}
+                />
+              )}
+              {report.interviewType && (
+                <Chip label={report.interviewType} size="small" />
+              )}
+              {report.experienceLevel && (
+                <Chip label={report.experienceLevel} size="small" />
+              )}
+              {report.difficulty && (
+                <Chip label={report.difficulty} size="small" />
+              )}
+            </Box>
+          )}
         </Box>
 
         <Box

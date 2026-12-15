@@ -3,7 +3,7 @@ import {
   type LiveMessageHandlers,
   type CandidateTurnState,
 } from "./types";
-import { normalizeWebSocketMessage } from "./audioUtils";
+import { devLog, normalizeWebSocketMessage } from "./audioUtils";
 import { AudioPlaybackManager } from "./AudioPlaybackManager";
 import { CandidateAudioStreamer } from "./CandidateAudioStreamer";
 import { fetchLiveToken, buildSetupMessage } from "./geminiLiveSessionApi";
@@ -162,17 +162,17 @@ export class GeminiLiveService {
           const rawData = await normalizeWebSocketMessage(event.data);
           if (!rawData.trim()) return;
 
-          console.log("Gemini Live raw message:", rawData);
+          devLog("Gemini Live raw message length:", rawData.length);
 
           let message: GeminiLiveIncomingMessage;
           try {
             message = JSON.parse(rawData);
           } catch (parseError) {
-            console.error("Gemini Live JSON parse error:", parseError, rawData);
+            console.error("Gemini Live JSON parse error:", parseError);
             return;
           }
 
-          console.log("Gemini Live message:", message);
+          devLog("Gemini Live message keys:", Object.keys(message));
           handlers.onMessage?.(message);
 
           if (message?.error) {

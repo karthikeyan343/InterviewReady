@@ -18,7 +18,7 @@ export const createInterviewerHandlers = (
       ctx.setInterviewerTranscript(cleanedText);
     }
 
-    ctx.liveServiceRef.current?.setSpeakerEnabled(ctx.speakerEnabled);
+    ctx.liveServiceRef.current?.setSpeakerEnabled(ctx.speakerEnabledRef.current);
 
     if (!ctx.geminiSpeakingRef.current) {
       ctx.setAiStatus("Thinking");
@@ -144,7 +144,7 @@ export const createInterviewerHandlers = (
       return;
     }
 
-    ctx.setGeminiAudioLevel(level);
+    ctx.geminiAudioLevelRef.current = level;
   };
 
   const onSpeakingEnd = () => {
@@ -153,7 +153,7 @@ export const createInterviewerHandlers = (
     }
 
     ctx.geminiSpeakingRef.current = false;
-    ctx.setGeminiAudioLevel(0);
+    ctx.geminiAudioLevelRef.current = 0;
     ctx.clearGeminiIdleWatchdog();
 
     if (ctx.pendingCompletionRef.current && !ctx.interviewCompletedRef.current) {
@@ -164,7 +164,7 @@ export const createInterviewerHandlers = (
       return;
     }
 
-    if (ctx.micEnabled && ctx.liveServiceRef.current?.isConnected()) {
+    if (ctx.micEnabledRef.current && ctx.liveServiceRef.current?.isConnected()) {
       ctx.liveServiceRef.current?.resumeMicrophone();
     }
 

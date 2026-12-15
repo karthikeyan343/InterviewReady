@@ -7,7 +7,7 @@ import type { AiStatus } from "../../types";
 interface MobileVideoStageProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   aiStatus: AiStatus;
-  geminiAudioLevel: number;
+  geminiAudioLevelRef: React.RefObject<number>;
   totalQuestions: number;
   currentQuestion: number;
   cameraEnabled: boolean;
@@ -15,10 +15,10 @@ interface MobileVideoStageProps {
   micEnabled: boolean;
 }
 
-export const MobileVideoStage: React.FC<MobileVideoStageProps> = ({
+export const MobileVideoStage: React.FC<MobileVideoStageProps> = React.memo(({
   videoRef,
   aiStatus,
-  geminiAudioLevel,
+  geminiAudioLevelRef,
   totalQuestions,
   currentQuestion,
   cameraEnabled,
@@ -47,7 +47,7 @@ export const MobileVideoStage: React.FC<MobileVideoStageProps> = ({
         flexShrink: 0,
       }}
     >
-      <InteractiveAvatar status={aiStatus} audioLevel={geminiAudioLevel} />
+      <InteractiveAvatar status={aiStatus} audioLevelRef={geminiAudioLevelRef} />
 
       {/* AI Status Badge (Top-Left) */}
       <Box
@@ -232,6 +232,6 @@ export const MobileVideoStage: React.FC<MobileVideoStageProps> = ({
       </Box>
     </Box>
   );
-};
+});
 
 export default MobileVideoStage;

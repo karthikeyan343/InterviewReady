@@ -1,3 +1,4 @@
+import { devLog } from "./audioUtils";
 import type { LiveMessageHandlers } from "./types";
 import type { AudioPlaybackManager } from "./AudioPlaybackManager";
 import type { CandidateAudioStreamer } from "./CandidateAudioStreamer";
@@ -43,7 +44,7 @@ export function handleServerContent(ctx: ServerContentContext): void {
     onEmitSpeakingEnd,
   } = ctx;
 
-  console.log(
+  devLog(
     `[CandidateAudioTrace] serverContent keys: [${Object.keys(serverContent).join(", ")}]`,
   );
 
@@ -84,7 +85,7 @@ export function handleServerContent(ctx: ServerContentContext): void {
       const audioData = inlineData?.data;
       if (typeof audioData !== "string" || !audioData) continue;
 
-      console.log("Gemini audio chunk received:", {
+      devLog("Gemini audio chunk received:", {
         mimeType: inlineData?.mimeType,
         base64Length: audioData.length,
       });

@@ -1,6 +1,6 @@
 import React from "react";
 import { Box, Typography } from "@mui/material";
-import logo from "../../../../../assets/LogoIR.png";
+import logo from "../../../../../assets/LogoIR.webp";
 
 export const FooterBrand: React.FC = () => {
   return (
@@ -16,6 +16,8 @@ export const FooterBrand: React.FC = () => {
         component="img"
         src={logo}
         alt="InterviewReady"
+        loading="lazy"
+        decoding="async"
         sx={{
           width: {
             xs: "165px",

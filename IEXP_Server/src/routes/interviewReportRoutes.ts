@@ -1,6 +1,7 @@
 import { Router } from "express";
 
 import { protect } from "../middleware/authMiddleware.js";
+import { reportRetryLimiter } from "../middleware/rateLimitMiddleware.js";
 
 import {
   getInterviewReport,
@@ -32,6 +33,7 @@ router.get(
 router.post(
   "/:id/report/retry",
   protect,
+  reportRetryLimiter,
   retryInterviewReportGenerationController
 );
 

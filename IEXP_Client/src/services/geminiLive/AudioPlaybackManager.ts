@@ -1,4 +1,4 @@
-import { base64ToUint8Array } from "./audioUtils";
+import { base64ToUint8Array, devLog } from "./audioUtils";
 
 export class AudioPlaybackManager {
   private audioContext: AudioContext | null = null;
@@ -102,7 +102,7 @@ export class AudioPlaybackManager {
         this.audioSources.delete(source);
       };
 
-      console.log("Gemini PCM audio scheduled:", {
+      devLog("Gemini PCM audio scheduled:", {
         sampleCount,
         duration: audioBuffer.duration,
         startTime,
@@ -135,6 +135,12 @@ export class AudioPlaybackManager {
         this.lastAudioLevel *= 0.82;
         if (this.lastAudioLevel < 0.01) {
           this.lastAudioLevel = 0;
+          this.audioLevelHandler?.(0);
+          if (this.audioLevelAnimationFrame !== null) {
+            cancelAnimationFrame(this.audioLevelAnimationFrame);
+            this.audioLevelAnimationFrame = null;
+          }
+          return;
         }
         this.audioLevelHandler?.(this.lastAudioLevel);
         return;
@@ -170,10 +176,16 @@ export class AudioPlaybackManager {
     this.clearSpeakingEndTimer();
 
     for (const source of this.audioSources) {
+      source.onended = null;
       try {
         source.stop();
       } catch {
         // Ignore errors if source already stopped
+      }
+      try {
+        source.disconnect();
+      } catch {
+        // Ignore disconnect errors
       }
     }
     this.audioSources.clear();

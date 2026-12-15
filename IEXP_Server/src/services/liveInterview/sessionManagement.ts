@@ -1,9 +1,11 @@
 import mongoose from "mongoose";
 import Interview from "../../models/Interview.js";
 import {
+  PendingConversationTurn,
   SessionConflictError,
   SESSION_HEARTBEAT_TIMEOUT_MS,
 } from "./types.js";
+import { flushPendingTurns } from "./turnsService.js";
 
 export const validateObjectId = (
   value: string,
@@ -184,11 +186,13 @@ export const leaveLiveInterview = async ({
   userId,
   sessionId,
   elapsedSeconds,
+  pendingTurns,
 }: {
   interviewId: string;
   userId: string;
   sessionId?: string;
   elapsedSeconds?: number;
+  pendingTurns?: PendingConversationTurn[];
 }): Promise<{
   success: boolean;
   message: string;
@@ -220,6 +224,15 @@ export const leaveLiveInterview = async ({
         "Cannot leave interview: active session is currently running on another device."
       );
     }
+  }
+
+  if (interview.status === "In Progress" && pendingTurns?.length) {
+    await flushPendingTurns({
+      interviewId,
+      userId,
+      sessionId,
+      pendingTurns,
+    });
   }
 
   if (typeof elapsedSeconds === "number" && Number.isFinite(elapsedSeconds) && elapsedSeconds >= 0) {

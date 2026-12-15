@@ -2,7 +2,7 @@ import React from "react";
 import { Box, Button, Typography } from "@mui/material";
 import ArrowRightAltRoundedIcon from "@mui/icons-material/ArrowRightAltRounded";
 import { Link } from "react-router-dom";
-import howItWorksImage from "../../../../../assets/HowItWorksImg.png";
+import howItWorksImage from "../../../../../assets/HowItWorksImg.webp";
 
 export const HowItWorksBanner: React.FC = () => {
   return (
@@ -39,6 +39,8 @@ export const HowItWorksBanner: React.FC = () => {
           component="img"
           src={howItWorksImage}
           alt="Practice interview with InterviewReady"
+          loading="lazy"
+          decoding="async"
           sx={{
             width: "100%",
             height: "100%",

@@ -1,7 +1,7 @@
 import React from "react";
 import { Box, IconButton } from "@mui/material";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
-import logo from "../../../../../../assets/LogoIR.png";
+import logo from "../../../../../../assets/LogoIR.webp";
 
 interface DrawerHeaderProps {
   onClose: () => void;

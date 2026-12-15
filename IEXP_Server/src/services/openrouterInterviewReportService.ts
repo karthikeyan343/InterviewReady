@@ -1,3 +1,13 @@
+import {
+  TransientAiError,
+  fetchWithTimeout,
+  isTransientStatusCode,
+  parseRetryAfterMs,
+  withTransientRetry,
+} from "../utils/aiRetry.js";
+
+const OPENROUTER_REPORT_TIMEOUT_MS = 45_000;
+
 export interface InterviewConversationTurn {
   sequence: number;
   speaker: "interviewer" | "candidate";
@@ -8,6 +18,7 @@ export interface InterviewConversationTurn {
 export interface InterviewReportInput {
   role: string;
   interviewType: string;
+  experienceLevel?: string;
   difficulty: string;
   conversation: InterviewConversationTurn[];
 }
@@ -26,6 +37,7 @@ export interface InterviewReportOutput {
 export const generateInterviewReportWithOpenRouter = async ({
   role,
   interviewType,
+  experienceLevel,
   difficulty,
   conversation,
 }: InterviewReportInput): Promise<InterviewReportOutput> => {
@@ -43,16 +55,19 @@ export const generateInterviewReportWithOpenRouter = async ({
     );
   }
 
-  const interviewData = JSON.stringify(
-    {
-      role,
-      interviewType,
-      difficulty,
-      conversation,
-    },
-    null,
-    2
-  );
+  const compactConversation = conversation.map((turn) => ({
+    sequence: turn.sequence,
+    speaker: turn.speaker,
+    text: turn.text,
+  }));
+
+  const interviewData = JSON.stringify({
+    role,
+    interviewType,
+    ...(experienceLevel ? { experienceLevel } : {}),
+    difficulty,
+    conversation: compactConversation,
+  });
 
   const prompt = `
 You are a professional AI interview assessment system.
@@ -81,9 +96,14 @@ ${role}
 
 Interview Type:
 ${interviewType}
-
+${experienceLevel ? `\nExperience Level:\n${experienceLevel}\n` : ""}
 Difficulty:
 ${difficulty}
+${
+  experienceLevel
+    ? `\nEvaluation Calibration:\n- Evaluate technical expectations, ownership depth, and architectural reasoning according to Experience Level (${experienceLevel}) and Difficulty (${difficulty}) independently, grounded strictly in the conversation evidence.\n`
+    : ""
+}
 
 =====================================================
 COMPLETE INTERVIEW CONVERSATION
@@ -257,73 +277,87 @@ REQUIRED JSON FORMAT
     `[OpenRouter Report] Requesting report generation using model "${model.trim()}"...`
   );
 
-  let response: Response;
-  try {
-    response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey.trim()}`,
-        "HTTP-Referer": "https://interviewready.app",
-        "X-Title": "InterviewReady Assessment",
-      },
-      body: JSON.stringify({
-        model: model.trim(),
-        messages: [
-          {
-            role: "system",
-            content:
-              "You are a professional AI interview assessment system. You evaluate candidates based solely on the interview conversation provided and output your assessment strictly in valid JSON without any markdown formatting or surrounding text.",
+  const data: any = await withTransientRetry(
+    async () => {
+      const response = await fetchWithTimeout(
+        "https://openrouter.ai/api/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey.trim()}`,
+            "HTTP-Referer": "https://interviewready.app",
+            "X-Title": "InterviewReady Assessment",
           },
+          body: JSON.stringify({
+            model: model.trim(),
+            messages: [
+              {
+                role: "system",
+                content:
+                  "You are a professional AI interview assessment system. You evaluate candidates based solely on the interview conversation provided and output your assessment strictly in valid JSON without any markdown formatting or surrounding text.",
+              },
+              {
+                role: "user",
+                content: prompt,
+              },
+            ],
+            temperature: 0.2,
+          }),
+        },
+        OPENROUTER_REPORT_TIMEOUT_MS
+      );
+
+      if (!response.ok) {
+        let errorDetails = "";
+        try {
+          const errJson = await response.json();
+          errorDetails =
+            errJson?.error?.message ||
+            (typeof errJson?.error === "string"
+              ? errJson.error
+              : JSON.stringify(errJson));
+        } catch {
+          errorDetails = await response.text().catch(() => "");
+        }
+
+        const retryAfterMs = parseRetryAfterMs(response.headers.get("retry-after"));
+
+        if (response.status === 401 || response.status === 403) {
+          throw new TransientAiError(
+            `OpenRouter authentication failed (HTTP ${response.status}): ${errorDetails || "Invalid or unauthorized API key."}`,
+            { statusCode: response.status, isTransient: false }
+          );
+        }
+
+        if (response.status === 429) {
+          throw new TransientAiError(
+            `OpenRouter rate limit exceeded (HTTP 429): ${errorDetails || "Too many requests. Please retry later."}`,
+            { statusCode: 429, retryAfterMs, isTransient: true }
+          );
+        }
+
+        throw new TransientAiError(
+          `OpenRouter report generation failed (HTTP ${response.status}): ${errorDetails || "Unknown error"}`,
           {
-            role: "user",
-            content: prompt,
-          },
-        ],
-        temperature: 0.2,
-      }),
-    });
-  } catch (networkError: any) {
-    console.error("[OpenRouter Report] Network connection error:", networkError);
-    throw new Error(
-      `OpenRouter network error: ${networkError?.message || String(networkError)}`
-    );
-  }
+            statusCode: response.status,
+            retryAfterMs,
+            isTransient: isTransientStatusCode(response.status),
+          }
+        );
+      }
 
-  if (!response.ok) {
-    let errorDetails = "";
-    try {
-      const errJson = await response.json();
-      errorDetails =
-        errJson?.error?.message ||
-        (typeof errJson?.error === "string" ? errJson.error : JSON.stringify(errJson));
-    } catch {
-      errorDetails = await response.text().catch(() => "");
-    }
-
-    if (response.status === 401 || response.status === 403) {
-      throw new Error(
-        `OpenRouter authentication failed (HTTP ${response.status}): ${errorDetails || "Invalid or unauthorized API key."}`
-      );
-    }
-
-    if (response.status === 429) {
-      throw new Error(
-        `OpenRouter rate limit exceeded (HTTP 429): ${errorDetails || "Too many requests. Please retry later."}`
-      );
-    }
-
-    throw new Error(
-      `OpenRouter report generation failed (HTTP ${response.status}): ${errorDetails || "Unknown error"}`
-    );
-  }
-
-  let data: any;
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error("Failed to parse OpenRouter API response as JSON.");
-  }
+      try {
+        return await response.json();
+      } catch {
+        throw new TransientAiError(
+          "Failed to parse OpenRouter API response as JSON.",
+          { isTransient: false }
+        );
+      }
+    },
+    { maxRetries: 2, label: "OpenRouter Report" }
+  );
 
   const rawContent = data?.choices?.[0]?.message?.content;
   if (!rawContent || typeof rawContent !== "string" || !rawContent.trim()) {

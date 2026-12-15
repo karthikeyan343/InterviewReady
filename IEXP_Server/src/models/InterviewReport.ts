@@ -17,7 +17,9 @@ export interface IInterviewReport extends Document {
   summary: string;
 
   status?: "NotRequired" | "Processing" | "Completed" | "Failed" | "preparing" | "ready" | "failed";
-  errorMessage?: string;
+  errorMessage?: string | null;
+  processingStartedAt?: Date | null;
+  processingToken?: string | null;
 
   createdAt: Date;
   updatedAt: Date;
@@ -110,11 +112,23 @@ const interviewReportSchema = new Schema<IInterviewReport>(
       type: String,
       default: null,
     },
+
+    processingStartedAt: {
+      type: Date,
+      default: null,
+    },
+
+    processingToken: {
+      type: String,
+      default: null,
+    },
   },
   {
     timestamps: true,
   }
 );
+
+interviewReportSchema.index({ userId: 1, createdAt: -1 });
 
 const InterviewReport = mongoose.model<IInterviewReport>(
   "InterviewReport",

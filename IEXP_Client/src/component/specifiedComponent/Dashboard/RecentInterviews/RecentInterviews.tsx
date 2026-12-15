@@ -1,7 +1,11 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Box } from "@mui/material";
 import { useNavigate } from "react-router-dom";
-import { useDashboardData, type RecentInterview } from "../../../../services/apiQueries";
+import {
+  useDashboardData,
+  useProcessingReportPolling,
+  type RecentInterview,
+} from "../../../../services/apiQueries";
 import RecentInterviewsHeader from "./components/RecentInterviewsHeader";
 import RecentInterviewsEmptyState from "./components/RecentInterviewsEmptyState";
 import RecentInterviewRow from "./components/RecentInterviewRow";
@@ -9,7 +13,22 @@ import RecentInterviewRow from "./components/RecentInterviewRow";
 export const RecentInterviews: React.FC = () => {
   const navigate = useNavigate();
   const { data, isLoading: loading } = useDashboardData();
-  const interviews: RecentInterview[] = data?.recentInterviews ?? [];
+  const interviews: RecentInterview[] = useMemo(
+    () => data?.recentInterviews ?? [],
+    [data?.recentInterviews]
+  );
+
+  const processingInterviewIds = useMemo(
+    () =>
+      interviews
+        .filter(
+          (i) => i.reportStatus === "preparing" || i.reportStatus === "Processing"
+        )
+        .map((i) => i.id),
+    [interviews]
+  );
+
+  useProcessingReportPolling(processingInterviewIds);
 
   if (loading) {
     return (

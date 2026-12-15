@@ -1,5 +1,5 @@
 import React from "react";
-import { Box } from "@mui/material";
+import { Box, Pagination, Typography } from "@mui/material";
 import DashboardNavbar from "../../component/specifiedComponent/Dashboard/DashboardNavbar";
 import NewInterviewModal from "../../component/specifiedComponent/Dashboard/NewInterviewModal";
 import { useInterviewsPage } from "./hooks/useInterviewsPage";
@@ -18,6 +18,9 @@ export const InterviewsPage: React.FC = () => {
     setOpenModal,
     selectedFilter,
     setSelectedFilter,
+    page,
+    setPage,
+    pagination,
     totalInterviewsCount,
     completedInterviewsCount,
     averageScoreDisplay,
@@ -68,14 +71,46 @@ export const InterviewsPage: React.FC = () => {
               selectedFilter={selectedFilter}
             />
           ) : (
-            filteredInterviews.map((item) => (
-              <InterviewCardItem
-                key={item.id}
-                item={item}
-                onContinue={(id) => navigate(`/interviews/${id}`)}
-                onViewReport={(id) => navigate(`/reports/${id}`)}
-              />
-            ))
+            <>
+              {filteredInterviews.map((item) => (
+                <InterviewCardItem
+                  key={item.id}
+                  item={item}
+                  onContinue={(id) => navigate(`/interviews/${id}`)}
+                  onViewReport={(id) => navigate(`/reports/${id}`)}
+                />
+              ))}
+
+              {pagination && pagination.totalPages > 1 && (
+                <Box
+                  sx={{
+                    mt: 2,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    flexWrap: "wrap",
+                    gap: 2,
+                  }}
+                >
+                  <Typography sx={{ fontSize: 13, color: "#7890ae" }}>
+                    Showing {(pagination.page - 1) * pagination.limit + 1}–
+                    {Math.min(
+                      pagination.page * pagination.limit,
+                      pagination.totalItems
+                    )}{" "}
+                    of {pagination.totalItems} interviews
+                  </Typography>
+
+                  <Pagination
+                    count={pagination.totalPages}
+                    page={page}
+                    onChange={(_event, nextPage) => setPage(nextPage)}
+                    color="primary"
+                    shape="rounded"
+                  />
+                </Box>
+              )}
+            </>
           )}
         </Box>
       </Box>

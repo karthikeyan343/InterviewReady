@@ -4,6 +4,7 @@ import type { NewInterviewModalProps } from "./types";
 import { useNewInterviewForm } from "./hooks/useNewInterviewForm";
 import ModalHeader from "./components/ModalHeader";
 import InterviewTypeSelector from "./components/InterviewTypeSelector";
+import ExperienceLevelSelector from "./components/ExperienceLevelSelector";
 import DifficultySelector from "./components/DifficultySelector";
 import ModalFooter from "./components/ModalFooter";
 
@@ -17,6 +18,8 @@ export const NewInterviewModal: React.FC<NewInterviewModalProps> = ({
     setRole,
     interviewType,
     setInterviewType,
+    experienceLevel,
+    setExperienceLevel,
     difficulty,
     setDifficulty,
     error,
@@ -32,30 +35,26 @@ export const NewInterviewModal: React.FC<NewInterviewModalProps> = ({
       aria-labelledby="new-interview-modal-title"
       sx={{
         display: "flex",
-        alignItems: "center",
         justifyContent: "center",
+        overflowY: "auto",
         p: {
-          xs: "12px",
-          sm: "20px",
+          xs: "clamp(8px, 1.8dvh, 14px) 10px",
+          sm: "clamp(12px, 2.5dvh, 24px) 20px",
         },
       }}
     >
       <Box
         sx={{
           position: "relative",
+          my: "auto",
           width: {
             xs: "100%",
-            sm: "520px",
+            sm: "min(520px, calc(100vw - 40px))",
           },
           maxWidth: {
-            xs: "calc(100vw - 24px)",
+            xs: "calc(100vw - 20px)",
             sm: "520px",
           },
-          maxHeight: {
-            xs: "calc(100dvh - 24px)",
-            sm: "90vh",
-          },
-          overflowY: "auto",
           overflowX: "hidden",
           backgroundColor: "#ffffff",
           borderRadius: {
@@ -64,22 +63,12 @@ export const NewInterviewModal: React.FC<NewInterviewModalProps> = ({
           },
           boxShadow: "0 20px 60px rgba(23, 32, 51, 0.16)",
           p: {
-            xs: "18px",
-            sm: "28px",
+            xs: "clamp(14px, 2.2dvh, 20px) clamp(14px, 4vw, 20px)",
+            sm: "clamp(16px, 2.6dvh, 26px) clamp(20px, 3vw, 28px)",
           },
           outline: "none",
           fontFamily: '"Manrope", sans-serif',
           boxSizing: "border-box",
-          "&::-webkit-scrollbar": {
-            width: "4px",
-          },
-          "&::-webkit-scrollbar-thumb": {
-            backgroundColor: "#d9deea",
-            borderRadius: "10px",
-          },
-          "&::-webkit-scrollbar-track": {
-            backgroundColor: "transparent",
-          },
         }}
       >
         <ModalHeader onClose={handleClose} />
@@ -91,23 +80,17 @@ export const NewInterviewModal: React.FC<NewInterviewModalProps> = ({
               border: "1px solid #ffd6d6",
               borderRadius: "8px",
               px: "12px",
-              py: "10px",
-              mb: {
-                xs: "16px",
-                sm: "18px",
-              },
+              py: "clamp(6px, 1.1dvh, 10px)",
+              mb: "clamp(10px, 1.8dvh, 18px)",
             }}
           >
             <Typography
               sx={{
-                fontSize: {
-                  xs: "11.5px",
-                  sm: "12px",
-                },
+                fontSize: "clamp(11px, 1.5dvh, 12px)",
                 fontWeight: 600,
                 color: "#c54444",
                 fontFamily: '"Manrope", sans-serif',
-                lineHeight: 1.45,
+                lineHeight: 1.4,
               }}
             >
               {error}
@@ -118,24 +101,15 @@ export const NewInterviewModal: React.FC<NewInterviewModalProps> = ({
         {/* Job Role */}
         <Box
           sx={{
-            mb: {
-              xs: "17px",
-              sm: "22px",
-            },
+            mb: "clamp(10px, 1.9dvh, 20px)",
           }}
         >
           <Typography
             sx={{
-              fontSize: {
-                xs: "11px",
-                sm: "12px",
-              },
+              fontSize: "clamp(11px, 1.5dvh, 12px)",
               fontWeight: 800,
               color: "#172033",
-              mb: {
-                xs: "7px",
-                sm: "8px",
-              },
+              mb: "clamp(5px, 0.9dvh, 8px)",
             }}
           >
             Job Role
@@ -152,19 +126,13 @@ export const NewInterviewModal: React.FC<NewInterviewModalProps> = ({
             size="small"
             sx={{
               "& .MuiOutlinedInput-root": {
-                height: {
-                  xs: "42px",
-                  sm: "44px",
-                },
+                height: "clamp(36px, 5.2dvh, 44px)",
                 borderRadius: {
                   xs: "8px",
                   sm: "9px",
                 },
                 fontFamily: '"Manrope", sans-serif',
-                fontSize: {
-                  xs: "11px",
-                  sm: "12px",
-                },
+                fontSize: "clamp(11px, 1.55dvh, 12.5px)",
                 "& fieldset": {
                   borderColor: "#dfe4ec",
                 },
@@ -192,6 +160,11 @@ export const NewInterviewModal: React.FC<NewInterviewModalProps> = ({
         <InterviewTypeSelector
           interviewType={interviewType}
           onSelectType={setInterviewType}
+        />
+
+        <ExperienceLevelSelector
+          experienceLevel={experienceLevel}
+          onSelectExperienceLevel={setExperienceLevel}
         />
 
         <DifficultySelector

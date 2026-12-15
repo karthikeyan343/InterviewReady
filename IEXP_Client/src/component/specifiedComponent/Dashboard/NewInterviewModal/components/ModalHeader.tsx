@@ -13,10 +13,7 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({ onClose }) => {
         display: "flex",
         alignItems: "flex-start",
         justifyContent: "space-between",
-        mb: {
-          xs: "18px",
-          sm: "24px",
-        },
+        mb: "clamp(12px, 2dvh, 20px)",
         gap: "12px",
       }}
     >
@@ -29,14 +26,8 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({ onClose }) => {
         <Typography
           id="new-interview-modal-title"
           sx={{
-            fontSize: {
-              xs: "18px",
-              sm: "20px",
-            },
-            lineHeight: {
-              xs: 1.25,
-              sm: 1.3,
-            },
+            fontSize: "clamp(16px, 2.3dvh, 20px)",
+            lineHeight: 1.25,
             fontWeight: 800,
             color: "#172033",
             wordBreak: "break-word",
@@ -47,17 +38,11 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({ onClose }) => {
 
         <Typography
           sx={{
-            fontSize: {
-              xs: "11px",
-              sm: "12px",
-            },
-            lineHeight: 1.5,
+            fontSize: "clamp(11px, 1.5dvh, 12px)",
+            lineHeight: 1.4,
             fontWeight: 500,
             color: "#7a8497",
-            mt: {
-              xs: "4px",
-              sm: "5px",
-            },
+            mt: "clamp(2px, 0.5dvh, 5px)",
           }}
         >
           Set up your interview preferences
@@ -68,22 +53,10 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({ onClose }) => {
         onClick={onClose}
         aria-label="Close"
         sx={{
-          width: {
-            xs: "32px",
-            sm: "34px",
-          },
-          height: {
-            xs: "32px",
-            sm: "34px",
-          },
-          minWidth: {
-            xs: "32px",
-            sm: "34px",
-          },
-          minHeight: {
-            xs: "32px",
-            sm: "34px",
-          },
+          width: "clamp(28px, 4dvh, 34px)",
+          height: "clamp(28px, 4dvh, 34px)",
+          minWidth: "clamp(28px, 4dvh, 34px)",
+          minHeight: "clamp(28px, 4dvh, 34px)",
           flexShrink: 0,
           color: "#7a8497",
           borderRadius: "9px",

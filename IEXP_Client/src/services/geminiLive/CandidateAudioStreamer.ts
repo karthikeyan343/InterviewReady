@@ -5,7 +5,7 @@ import {
   CANDIDATE_SAFETY_TIMEOUT_MS,
   type CandidateTurnState,
 } from "./types";
-import { float32ToInt16, uint8ArrayToBase64 } from "./audioUtils";
+import { devLog, float32ToInt16, uint8ArrayToBase64 } from "./audioUtils";
 
 export interface CandidateStreamerDependencies {
   sendWebSocketMessage: (msg: string) => void;
@@ -21,13 +21,14 @@ export class CandidateAudioStreamer {
   private inputAudioContext: AudioContext | null = null;
   private mediaStreamSource: MediaStreamAudioSourceNode | null = null;
   private inputAudioProcessor: ScriptProcessorNode | null = null;
+  private workletNode: AudioWorkletNode | null = null;
+  private silentGain: GainNode | null = null;
 
   private microphonePaused = false;
   private candidateSpeechActive = false;
   private candidateSpeechStartedAt = 0;
   private candidateLastVoiceAt = 0;
   private candidateSilenceTimer: ReturnType<typeof setTimeout> | null = null;
-  private candidateTurnEndTimer: ReturnType<typeof setTimeout> | null = null;
   private candidateSafetyTimer: ReturnType<typeof setTimeout> | null = null;
 
   private candidateTurnEndHandler: ((text: string) => void) | null = null;
@@ -97,10 +98,10 @@ export class CandidateAudioStreamer {
     }
 
     this.mediaStreamSource = inputContext.createMediaStreamSource(stream);
-    this.inputAudioProcessor = inputContext.createScriptProcessor(2048, 1, 1);
-    this.mediaStreamSource.connect(this.inputAudioProcessor);
+    this.silentGain = inputContext.createGain();
+    this.silentGain.gain.value = 0;
 
-    this.inputAudioProcessor.onaudioprocess = (event) => {
+    const handlePcmFrame = (bytes: Uint8Array, rms: number) => {
       if (
         !this.deps.isWebSocketOpen() ||
         !this.deps.isSetupCompleted() ||
@@ -109,18 +110,6 @@ export class CandidateAudioStreamer {
         return;
       }
 
-      const inputData = event.inputBuffer.getChannelData(0);
-      if (!inputData.length) {
-        return;
-      }
-
-      let sumSquares = 0;
-      for (let i = 0; i < inputData.length; i += 1) {
-        const sample = inputData[i];
-        sumSquares += sample * sample;
-      }
-
-      const rms = Math.sqrt(sumSquares / inputData.length);
       this.handleInputVadLevel(rms);
 
       // Gate: Only stream audio to Gemini when actively in a candidate turn phase
@@ -131,8 +120,6 @@ export class CandidateAudioStreamer {
         return;
       }
 
-      const pcmData = float32ToInt16(inputData);
-      const bytes = new Uint8Array(pcmData.buffer);
       const base64Audio = uint8ArrayToBase64(bytes);
 
       this.candidateTraceChunksSentThisTurn += 1;
@@ -141,7 +128,7 @@ export class CandidateAudioStreamer {
       this.candidateTraceTotalBytesSent += bytes.byteLength;
 
       if (this.candidateTraceChunksSentThisTurn % 10 === 1) {
-        console.log(
+        devLog(
           `[CandidateAudioTrace] audio chunks sent this turn: ${this.candidateTraceChunksSentThisTurn}, bytes this turn: ${this.candidateTraceBytesSentThisTurn}, total session chunks: ${this.candidateTraceTotalChunksSent}, total session bytes: ${this.candidateTraceTotalBytesSent}, wsReadyState: ${this.deps.getWebSocketReadyState()}`,
         );
       }
@@ -162,12 +149,81 @@ export class CandidateAudioStreamer {
       }
     };
 
-    const silentGain = inputContext.createGain();
-    silentGain.gain.value = 0;
-    this.inputAudioProcessor.connect(silentGain);
-    silentGain.connect(inputContext.destination);
+    let workletActive = false;
+    if (typeof AudioWorkletNode !== "undefined" && inputContext.audioWorklet) {
+      try {
+        await inputContext.audioWorklet.addModule("/pcm-capture-processor.js");
+        if (this.inputAudioContext !== inputContext) {
+          return;
+        }
+        const workletNode = new AudioWorkletNode(
+          inputContext,
+          "pcm-capture-processor",
+          {
+            numberOfInputs: 1,
+            numberOfOutputs: 1,
+            channelCount: 1,
+          },
+        );
+        workletNode.port.onmessage = (
+          event: MessageEvent<{ pcmBuffer?: ArrayBuffer; rms?: number }>,
+        ) => {
+          const pcmBuffer = event.data?.pcmBuffer;
+          const rms = event.data?.rms;
+          if (!pcmBuffer || typeof rms !== "number") {
+            return;
+          }
+          handlePcmFrame(new Uint8Array(pcmBuffer), rms);
+        };
+        this.workletNode = workletNode;
+        this.mediaStreamSource.connect(workletNode);
+        workletNode.connect(this.silentGain);
+        this.silentGain.connect(inputContext.destination);
+        workletActive = true;
+      } catch (workletError) {
+        console.warn(
+          "[Live Interview] AudioWorklet initialization failed, falling back to ScriptProcessorNode:",
+          workletError,
+        );
+      }
+    }
 
-    console.log("Gemini microphone streaming started.");
+    if (!workletActive) {
+      this.inputAudioProcessor = inputContext.createScriptProcessor(2048, 1, 1);
+      this.mediaStreamSource.connect(this.inputAudioProcessor);
+
+      this.inputAudioProcessor.onaudioprocess = (event) => {
+        if (
+          !this.deps.isWebSocketOpen() ||
+          !this.deps.isSetupCompleted() ||
+          this.microphonePaused
+        ) {
+          return;
+        }
+
+        const inputData = event.inputBuffer.getChannelData(0);
+        if (!inputData.length) {
+          return;
+        }
+
+        let sumSquares = 0;
+        for (let i = 0; i < inputData.length; i += 1) {
+          const sample = inputData[i];
+          sumSquares += sample * sample;
+        }
+
+        const rms = Math.sqrt(sumSquares / inputData.length);
+        const pcmData = float32ToInt16(inputData);
+        handlePcmFrame(new Uint8Array(pcmData.buffer), rms);
+      };
+
+      this.inputAudioProcessor.connect(this.silentGain);
+      this.silentGain.connect(inputContext.destination);
+    }
+
+    console.log(
+      `Gemini microphone streaming started (${workletActive ? "AudioWorklet" : "ScriptProcessor"}).`,
+    );
   }
 
   pauseMicrophone(): void {
@@ -176,7 +232,7 @@ export class CandidateAudioStreamer {
   }
 
   resumeMicrophone(): void {
-    if (!this.inputAudioProcessor) {
+    if (!this.workletNode && !this.inputAudioProcessor) {
       console.warn("[Live Interview] Gemini microphone pipeline is not active.");
       return;
     }
@@ -192,8 +248,19 @@ export class CandidateAudioStreamer {
   stopMicrophone(): void {
     this.microphonePaused = false;
     this.cancelCandidateVad();
+    this.clearCandidateTurnSafetyTimer();
     this.finalizedInputTranscript = "";
     this.interimInputTranscript = "";
+
+    if (this.workletNode) {
+      this.workletNode.port.onmessage = null;
+      try {
+        this.workletNode.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
+      this.workletNode = null;
+    }
 
     if (this.inputAudioProcessor) {
       this.inputAudioProcessor.onaudioprocess = null;
@@ -203,6 +270,15 @@ export class CandidateAudioStreamer {
         // Ignore disconnect errors
       }
       this.inputAudioProcessor = null;
+    }
+
+    if (this.silentGain) {
+      try {
+        this.silentGain.disconnect();
+      } catch {
+        // Ignore disconnect errors
+      }
+      this.silentGain = null;
     }
 
     if (this.mediaStreamSource) {
@@ -483,11 +559,6 @@ export class CandidateAudioStreamer {
     if (this.candidateSilenceTimer) {
       clearTimeout(this.candidateSilenceTimer);
       this.candidateSilenceTimer = null;
-    }
-
-    if (this.candidateTurnEndTimer) {
-      clearTimeout(this.candidateTurnEndTimer);
-      this.candidateTurnEndTimer = null;
     }
 
     this.candidateSpeechActive = false;

@@ -114,12 +114,14 @@ export const createLiveInterviewToken = async (
 
     let compactResumeContext = "";
 
-    if (interview.resumeId) {
+    if (interview.resumeId && interview.interviewType !== "Technical") {
       try {
         const resume = await Resume.findOne({
           _id: interview.resumeId,
           userId: req.userId,
-        }).select("extractedText");
+        })
+          .select("extractedText")
+          .lean();
 
         if (resume && resume.extractedText) {
           compactResumeContext = extractCompactResumeContext(resume.extractedText);
@@ -140,6 +142,7 @@ export const createLiveInterviewToken = async (
     const systemInstruction = buildLiveSystemInstruction({
       role: interview.role,
       interviewType: interview.interviewType,
+      experienceLevel: interview.experienceLevel,
       difficulty: interview.difficulty,
       questionLimit,
       interviewTypeInstructions,

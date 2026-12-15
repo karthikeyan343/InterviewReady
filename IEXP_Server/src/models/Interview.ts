@@ -1,10 +1,12 @@
 import mongoose, { Document, Schema, Types } from "mongoose";
+import { EXPERIENCE_LEVELS, type ExperienceLevel } from "../utils/interviewConfig.js";
 
 export interface IInterview extends Document {
   userId: Types.ObjectId;
   resumeId: Types.ObjectId;
   role: string;
   interviewType: "Technical" | "Resume-Based" | "Mixed" | "Behavioral";
+  experienceLevel?: ExperienceLevel;
   difficulty: "Easy" | "Medium" | "Hard";
   status: "Not Started" | "In Progress" | "Completed" | "Abandoned" | "Left";
   activeSessionId?: string | null;
@@ -41,6 +43,11 @@ const interviewSchema = new Schema<IInterview>(
       type: String,
       enum: ["Technical", "Resume-Based", "Mixed", "Behavioral"],
       required: true,
+    },
+
+    experienceLevel: {
+      type: String,
+      enum: EXPERIENCE_LEVELS,
     },
 
     difficulty: {
@@ -93,6 +100,9 @@ const interviewSchema = new Schema<IInterview>(
     timestamps: true,
   }
 );
+
+interviewSchema.index({ userId: 1, updatedAt: -1, createdAt: -1 });
+interviewSchema.index({ userId: 1, status: 1, updatedAt: -1 });
 
 const Interview = mongoose.model<IInterview>(
   "Interview",

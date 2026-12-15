@@ -1,6 +1,6 @@
 import React from "react";
 import { Box, Container } from "@mui/material";
-import heroBgUnified from "../../../../assets/ModernTechConsultingHeroScene.png";
+import heroBgUnified from "../../../../assets/ModernTechConsultingHeroScene.webp";
 import { heroAnimations } from "./animations";
 import { HeroPillBadge } from "./components/HeroPillBadge";
 import { HeroHeading } from "./components/HeroHeading";

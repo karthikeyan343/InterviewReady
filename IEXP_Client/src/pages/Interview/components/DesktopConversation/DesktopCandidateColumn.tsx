@@ -1,7 +1,57 @@
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 import { Avatar, Box, Typography } from "@mui/material";
 import MicOffIcon from "@mui/icons-material/MicOff";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
+
+interface CandidateCountdownBadgeProps {
+  subscribeCountdown: (listener: () => void) => () => void;
+  getCountdownSnapshot: () => number | null;
+  isGeminiSpeaking: boolean;
+}
+
+const CandidateCountdownBadge: React.FC<CandidateCountdownBadgeProps> = React.memo(({
+  subscribeCountdown,
+  getCountdownSnapshot,
+  isGeminiSpeaking,
+}) => {
+  const candidateCountdown = useSyncExternalStore(
+    subscribeCountdown,
+    getCountdownSnapshot
+  );
+
+  if (
+    candidateCountdown === null ||
+    candidateCountdown < 0 ||
+    isGeminiSpeaking
+  ) {
+    return null;
+  }
+
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: "4px",
+        px: "7px",
+        py: "2px",
+        borderRadius: "5px",
+        backgroundColor:
+          candidateCountdown <= 5
+            ? "rgba(239, 68, 68, 0.2)"
+            : "rgba(230, 155, 53, 0.2)",
+        border: "1px solid",
+        borderColor: candidateCountdown <= 5 ? "#ef4444" : "#e69b35",
+        color: candidateCountdown <= 5 ? "#ff8080" : "#f5b041",
+      }}
+    >
+      <AccessTimeIcon sx={{ fontSize: "12px" }} />
+      <Typography sx={{ fontSize: "10px", fontWeight: 800 }}>
+        {candidateCountdown}s to answer
+      </Typography>
+    </Box>
+  );
+});
 
 interface DesktopCandidateColumnProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
@@ -9,19 +59,21 @@ interface DesktopCandidateColumnProps {
   mediaReady: boolean;
   micEnabled: boolean;
   candidateTranscript: string;
-  candidateCountdown: number | null;
+  subscribeCountdown: (listener: () => void) => () => void;
+  getCountdownSnapshot: () => number | null;
   isGeminiSpeaking: boolean;
   isSavingTurn: boolean;
   isCompletingInterview: boolean;
 }
 
-export const DesktopCandidateColumn: React.FC<DesktopCandidateColumnProps> = ({
+export const DesktopCandidateColumn: React.FC<DesktopCandidateColumnProps> = React.memo(({
   videoRef,
   cameraEnabled,
   mediaReady,
   micEnabled,
   candidateTranscript,
-  candidateCountdown,
+  subscribeCountdown,
+  getCountdownSnapshot,
   isGeminiSpeaking,
   isSavingTurn,
   isCompletingInterview,
@@ -185,33 +237,11 @@ export const DesktopCandidateColumn: React.FC<DesktopCandidateColumnProps> = ({
             You
           </Typography>
 
-          {candidateCountdown !== null &&
-            candidateCountdown >= 0 &&
-            !isGeminiSpeaking && (
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "4px",
-                  px: "7px",
-                  py: "2px",
-                  borderRadius: "5px",
-                  backgroundColor:
-                    candidateCountdown <= 5
-                      ? "rgba(239, 68, 68, 0.2)"
-                      : "rgba(230, 155, 53, 0.2)",
-                  border: "1px solid",
-                  borderColor:
-                    candidateCountdown <= 5 ? "#ef4444" : "#e69b35",
-                  color: candidateCountdown <= 5 ? "#ff8080" : "#f5b041",
-                }}
-              >
-                <AccessTimeIcon sx={{ fontSize: "12px" }} />
-                <Typography sx={{ fontSize: "10px", fontWeight: 800 }}>
-                  {candidateCountdown}s to answer
-                </Typography>
-              </Box>
-            )}
+          <CandidateCountdownBadge
+            subscribeCountdown={subscribeCountdown}
+            getCountdownSnapshot={getCountdownSnapshot}
+            isGeminiSpeaking={isGeminiSpeaking}
+          />
         </Box>
 
         <Typography
@@ -255,6 +285,6 @@ export const DesktopCandidateColumn: React.FC<DesktopCandidateColumnProps> = ({
       )}
     </Box>
   );
-};
+});
 
 export default DesktopCandidateColumn;

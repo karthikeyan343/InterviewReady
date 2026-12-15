@@ -5,6 +5,7 @@ import { AuthRequest } from "../../middleware/authMiddleware.js";
 import {
   saveLiveConversationTurn,
   completeLiveInterview,
+  sanitizePendingTurns,
   SessionConflictError,
 } from "../../services/liveInterviewService.js";
 
@@ -145,12 +146,14 @@ export const completeLiveInterviewController = async (
     const rawElapsed = req.body?.elapsedSeconds;
     const elapsedSeconds =
       typeof rawElapsed === "number" && Number.isFinite(rawElapsed) ? rawElapsed : undefined;
+    const pendingTurns = sanitizePendingTurns(req.body?.pendingTurns);
 
     const result = await completeLiveInterview({
       interviewId,
       userId: req.userId,
       sessionId,
       elapsedSeconds,
+      pendingTurns,
     });
 
     res.status(200).json(result);

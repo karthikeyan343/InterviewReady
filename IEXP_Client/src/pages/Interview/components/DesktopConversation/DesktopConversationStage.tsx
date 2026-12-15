@@ -7,7 +7,7 @@ import DesktopCandidateColumn from "./DesktopCandidateColumn";
 export interface DesktopConversationStageProps {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   aiStatus: AiStatus;
-  geminiAudioLevel: number;
+  geminiAudioLevelRef: React.RefObject<number>;
   totalQuestions: number;
   currentQuestion: number;
   cameraEnabled: boolean;
@@ -15,16 +15,17 @@ export interface DesktopConversationStageProps {
   micEnabled: boolean;
   interviewerTranscript: string;
   candidateTranscript: string;
-  candidateCountdown: number | null;
+  subscribeCountdown: (listener: () => void) => () => void;
+  getCountdownSnapshot: () => number | null;
   isGeminiSpeaking: boolean;
   isSavingTurn: boolean;
   isCompletingInterview: boolean;
 }
 
-export const DesktopConversationStage: React.FC<DesktopConversationStageProps> = ({
+export const DesktopConversationStage: React.FC<DesktopConversationStageProps> = React.memo(({
   videoRef,
   aiStatus,
-  geminiAudioLevel,
+  geminiAudioLevelRef,
   totalQuestions,
   currentQuestion,
   cameraEnabled,
@@ -32,7 +33,8 @@ export const DesktopConversationStage: React.FC<DesktopConversationStageProps> =
   micEnabled,
   interviewerTranscript,
   candidateTranscript,
-  candidateCountdown,
+  subscribeCountdown,
+  getCountdownSnapshot,
   isGeminiSpeaking,
   isSavingTurn,
   isCompletingInterview,
@@ -56,7 +58,7 @@ export const DesktopConversationStage: React.FC<DesktopConversationStageProps> =
     >
       <DesktopAiColumn
         aiStatus={aiStatus}
-        geminiAudioLevel={geminiAudioLevel}
+        geminiAudioLevelRef={geminiAudioLevelRef}
         totalQuestions={totalQuestions}
         currentQuestion={currentQuestion}
         interviewerTranscript={interviewerTranscript}
@@ -68,13 +70,14 @@ export const DesktopConversationStage: React.FC<DesktopConversationStageProps> =
         mediaReady={mediaReady}
         micEnabled={micEnabled}
         candidateTranscript={candidateTranscript}
-        candidateCountdown={candidateCountdown}
+        subscribeCountdown={subscribeCountdown}
+        getCountdownSnapshot={getCountdownSnapshot}
         isGeminiSpeaking={isGeminiSpeaking}
         isSavingTurn={isSavingTurn}
         isCompletingInterview={isCompletingInterview}
       />
     </Box>
   );
-};
+});
 
 export default DesktopConversationStage;

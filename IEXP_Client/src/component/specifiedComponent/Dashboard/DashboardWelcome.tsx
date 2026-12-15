@@ -4,7 +4,7 @@ import AddIcon from "@mui/icons-material/Add";
 import { useNavigate } from "react-router-dom";
 
 import NewInterviewModal from "./NewInterviewModal";
-import { invalidateDashboard, invalidateInterviews } from "../../../services/apiQueries";
+import { useCreateInterviewMutation } from "../../../services/apiQueries";
 
 interface NewInterviewData {
   role: string;
@@ -13,6 +13,10 @@ interface NewInterviewData {
     | "Resume-Based"
     | "Mixed"
     | "Behavioral";
+  experienceLevel?:
+    | "0–1 years"
+    | "1–3 years"
+    | "3+ years";
   difficulty:
     | "Easy"
     | "Medium"
@@ -34,6 +38,7 @@ const DashboardWelcome: React.FC = () => {
   const [openModal, setOpenModal] = useState(false);
 
   const navigate = useNavigate();
+  const createInterviewMutation = useCreateInterviewMutation();
 
   const storedUser = localStorage.getItem("user");
   const user = storedUser ? JSON.parse(storedUser) : null;
@@ -43,48 +48,8 @@ const DashboardWelcome: React.FC = () => {
 
   const handleCreateInterview = async (data: NewInterviewData) => {
     try {
-      const token = localStorage.getItem("token");
-
-      if (!token) {
-        console.error("Authentication token not found");
-        return;
-      }
-
-      const response = await fetch(
-        `${import.meta.env.VITE_API_BASE_URL}/interviews`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(data),
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        console.error("Create interview error:", result.message);
-        throw new Error(
-          result.message || "Failed to create interview. Please try again."
-        );
-      }
-
-      console.log("Interview created:", result);
-
-      const interviewId = result.interview?.id;
-
-      if (!interviewId) {
-        console.error("Interview ID not found:", result);
-        throw new Error("Interview ID not returned by server.");
-      }
-
-      invalidateDashboard();
-      invalidateInterviews();
-
+      const { interviewId } = await createInterviewMutation.mutateAsync(data);
       setOpenModal(false);
-
       navigate(`/interviews/${interviewId}`);
     } catch (error) {
       console.error("Create interview error:", error);

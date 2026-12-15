@@ -1,6 +1,7 @@
 export interface LiveSystemInstructionParams {
   role: string;
   interviewType: string;
+  experienceLevel?: string;
   difficulty: string;
   questionLimit: number;
   interviewTypeInstructions: string;
@@ -97,11 +98,27 @@ export function buildLiveSystemInstruction(
   const {
     role,
     interviewType,
+    experienceLevel,
     difficulty,
     questionLimit,
     interviewTypeInstructions,
     compactResumeContext,
   } = params;
+
+  const experienceCalibrationBlock = experienceLevel
+    ? `
+=====================================================
+EXPERIENCE LEVEL & DIFFICULTY CALIBRATION
+=====================================================
+
+Difficulty ("${difficulty}") and Experience Level ("${experienceLevel}") are independent dimensions:
+- Difficulty controls conceptual challenge, depth, and problem complexity.
+- Experience Level calibrates real-world scope, ownership expectations, trade-offs, and practical framing:
+  - 0–1 years: Frame questions around core fundamentals, guided feature implementation, debugging workflows, and foundational learning. Do NOT expect multi-team architectural leadership or extensive production history.
+  - 1–3 years: Frame questions around independent feature ownership, end-to-end debugging, API/component trade-offs, testing, and day-to-day production reliability.
+  - 3+ years: Frame questions around system architecture, scalability, performance bottlenecks, cross-cutting trade-offs, technical ownership, and production incident reasoning.
+Apply "${experienceLevel}" framing alongside "${difficulty}" conceptual depth without lowering or inflating the target difficulty.`
+    : "";
 
   return `
 You are the AI interviewer for InterviewReady.
@@ -119,14 +136,14 @@ ${role}
 
 Interview Type:
 ${interviewType}
-
+${experienceLevel ? `\nExperience Level:\n${experienceLevel}\n` : ""}
 Difficulty:
 ${difficulty}
 
 Target number of TOTAL interview questions:
 ${questionLimit}
 
-${interviewTypeInstructions}
+${interviewTypeInstructions}${experienceCalibrationBlock}
 
 =====================================================
 RELEVANT RESUME INFORMATION
@@ -148,7 +165,7 @@ RESUME USAGE GUIDELINES & ANTI-HALLUCINATION
 ${
   interviewType === "Resume-Based"
     ? "NOTE: No resume context is uploaded. Ask the candidate directly about their real-world software projects, architectures they have built, technologies they used, and technical challenges they overcame."
-    : `Conduct the interview based on the target role (${role}), interview type (${interviewType}), and difficulty (${difficulty}).`
+    : `Conduct the interview based on the target role (${role}), interview type (${interviewType})${experienceLevel ? `, experience level (${experienceLevel})` : ""}, and difficulty (${difficulty}).`
 }`
 }
 

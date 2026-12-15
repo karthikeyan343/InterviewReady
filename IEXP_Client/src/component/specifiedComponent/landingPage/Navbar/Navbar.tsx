@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Box, Container, IconButton } from "@mui/material";
 import MenuIcon from "@mui/icons-material/Menu";
 import { useNavigate } from "react-router-dom";
-import logo from "../../../../assets/LogoIR.png";
+import logo from "../../../../assets/LogoIR.webp";
 import { useServerWakeup } from "../../../../context/ServerWakeupContext";
 import MobileNavDrawer from "../MobileNavDrawer";
 import { WakeupDialog } from "./components/WakeupDialog";
@@ -20,69 +20,70 @@ export const Navbar: React.FC = () => {
 
   const lastScrollYRef = useRef(0);
   const isVisibleRef = useRef(true);
+  const scrolledRef = useRef(false);
+  const activeSectionRef = useRef("#home");
 
   // Popup state: null = closed, "/login" | "/register" = pending destination
   const [pendingDest, setPendingDest] = useState<string | null>(null);
   const [popupError, setPopupError] = useState(false);
 
-  // Dynamic tracking of active landing page section
-  useEffect(() => {
-    const sectionIds = ["home", "features", "how-it-works", "about-us"];
-
-    const handleActiveScroll = () => {
-      const scrollY = window.scrollY;
-      const viewportHeight = window.innerHeight;
-
-      if (scrollY < 120) {
-        setActiveSection("#home");
-        return;
-      }
-
-      if (
-        window.innerHeight + scrollY >=
-        document.documentElement.scrollHeight - 100
-      ) {
-        setActiveSection("#about-us");
-        return;
-      }
-
-      let current = "home";
-      for (const id of sectionIds) {
-        const el = document.getElementById(id);
-        if (!el) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.top <= viewportHeight * 0.45 && rect.bottom >= 80) {
-          current = id;
-        }
-      }
-      setActiveSection(`#${current}`);
-    };
-
-    window.addEventListener("scroll", handleActiveScroll, { passive: true });
-    handleActiveScroll();
-
-    return () => {
-      window.removeEventListener("scroll", handleActiveScroll);
-    };
-  }, []);
-
+  // Unified rAF-throttled scroll listener for active section, floating pill, and hide/reveal
   useEffect(() => {
     const SCROLL_THRESHOLD = 8;
+    const sectionIds = ["home", "features", "how-it-works", "about-us"];
+    const sectionElements = sectionIds.map((id) => ({
+      id,
+      el: document.getElementById(id),
+    }));
+    const heroEl = sectionElements[0]?.el;
+    let rafId: number | null = null;
 
-    const handleScroll = () => {
+    const updateOnScroll = () => {
+      rafId = null;
       const currentScrollY = Math.max(0, window.scrollY);
+      const viewportHeight = window.innerHeight;
 
-      // 1. Floating pill styling (after initial 30px)
-      setScrolled(currentScrollY > 30);
+      // 1. Active section tracking
+      let nextSection: string;
+      if (currentScrollY < 120) {
+        nextSection = "#home";
+      } else if (
+        viewportHeight + currentScrollY >=
+        document.documentElement.scrollHeight - 100
+      ) {
+        nextSection = "#about-us";
+      } else {
+        let current = "home";
+        for (const entry of sectionElements) {
+          const el = entry.el || document.getElementById(entry.id);
+          if (!el) continue;
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= viewportHeight * 0.45 && rect.bottom >= 80) {
+            current = entry.id;
+          }
+        }
+        nextSection = `#${current}`;
+      }
 
-      // 2. Measure hero section boundary
-      const heroEl = document.getElementById("home");
-      const heroHeight = heroEl ? heroEl.offsetHeight : window.innerHeight;
+      if (activeSectionRef.current !== nextSection) {
+        activeSectionRef.current = nextSection;
+        setActiveSection(nextSection);
+      }
+
+      // 2. Floating pill styling (after initial 30px)
+      const nextScrolled = currentScrollY > 30;
+      if (scrolledRef.current !== nextScrolled) {
+        scrolledRef.current = nextScrolled;
+        setScrolled(nextScrolled);
+      }
+
+      // 3. Measure hero section boundary
+      const resolvedHero = heroEl || document.getElementById("home");
+      const heroHeight = resolvedHero ? resolvedHero.offsetHeight : viewportHeight;
       const heroThreshold = Math.max(100, heroHeight - 80);
 
       const deltaY = currentScrollY - lastScrollYRef.current;
 
-      // 3. If within or above hero boundary, navbar is always visible
       if (currentScrollY <= heroThreshold) {
         if (!isVisibleRef.current) {
           isVisibleRef.current = true;
@@ -92,34 +93,36 @@ export const Navbar: React.FC = () => {
         return;
       }
 
-      // 4. Past hero boundary: ignore tiny trackpad / mousewheel jitters
       if (Math.abs(deltaY) < SCROLL_THRESHOLD) {
         return;
       }
 
-      // 5. Scroll direction handling past the hero
       if (deltaY > 0) {
-        // Scrolling DOWN past hero -> smoothly hide
         if (isVisibleRef.current) {
           isVisibleRef.current = false;
           setIsVisible(false);
         }
-      } else {
-        // Scrolling UP anywhere on the page -> smoothly reveal
-        if (!isVisibleRef.current) {
-          isVisibleRef.current = true;
-          setIsVisible(true);
-        }
+      } else if (!isVisibleRef.current) {
+        isVisibleRef.current = true;
+        setIsVisible(true);
       }
 
       lastScrollYRef.current = currentScrollY;
     };
 
+    const handleScroll = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(updateOnScroll);
+    };
+
     window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
+    updateOnScroll();
 
     return () => {
       window.removeEventListener("scroll", handleScroll);
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+      }
     };
   }, []);
 

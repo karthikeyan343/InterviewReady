@@ -81,6 +81,29 @@ export const RecentInterviewRow: React.FC<RecentInterviewRowProps> = ({
             {interview.interviewType}
           </Typography>
 
+          {interview.experienceLevel && (
+            <>
+              <Typography
+                sx={{
+                  fontSize: "11px",
+                  color: "#c1c6cf",
+                }}
+              >
+                •
+              </Typography>
+
+              <Typography
+                sx={{
+                  fontSize: "11px",
+                  fontWeight: 500,
+                  color: "#7a8497",
+                }}
+              >
+                {interview.experienceLevel}
+              </Typography>
+            </>
+          )}
+
           <Typography
             sx={{
               fontSize: "11px",

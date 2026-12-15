@@ -18,9 +18,12 @@ import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import { TranscriptTurnCard } from "./TranscriptTurnCard";
 import {
   useInterviewTranscript,
+  fetchInterviewTranscript,
+  getInterviewTranscriptQueryKey,
   type InterviewReport,
   type ConversationTurn,
 } from "../../../services/apiQueries";
+import { queryClient } from "../../../services/queryClient";
 import {
   exportReportToPdfPrint,
   generateReportMarkdown,
@@ -40,6 +43,8 @@ export const InterviewTranscriptSection: React.FC<InterviewTranscriptSectionProp
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [shouldFetch, setShouldFetch] = useState(false);
+  const [exportingType, setExportingType] = useState<"pdf" | "md" | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState<FilterType>("all");
 
@@ -60,25 +65,66 @@ export const InterviewTranscriptSection: React.FC<InterviewTranscriptSectionProp
     setIsExpanded((prev) => !prev);
   };
 
-  const handleDownloadPdf = () => {
-    if (!shouldFetch) {
-      setShouldFetch(true);
+  const ensureTranscriptLoaded = async (): Promise<ConversationTurn[]> => {
+    if (data?.conversation) {
+      return data.conversation;
     }
-    exportReportToPdfPrint({
-      report,
-      conversation,
+    setShouldFetch(true);
+    const transcriptRes = await queryClient.ensureQueryData({
+      queryKey: getInterviewTranscriptQueryKey(interviewId),
+      queryFn: ({ signal }) => fetchInterviewTranscript(interviewId, signal),
+      staleTime: Infinity,
     });
+    return transcriptRes.conversation || [];
   };
 
-  const handleDownloadMarkdown = () => {
-    if (!shouldFetch) {
-      setShouldFetch(true);
+  const handleDownloadPdf = async () => {
+    if (exportingType) return;
+    setExportError(null);
+    setExportingType("pdf");
+    try {
+      const turns = await ensureTranscriptLoaded();
+      exportReportToPdfPrint({
+        report,
+        conversation: turns,
+        role: report.role,
+        experienceLevel: report.experienceLevel,
+        difficulty: report.difficulty,
+      });
+    } catch (err) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load interview transcript for PDF export."
+      );
+    } finally {
+      setExportingType(null);
     }
-    const md = generateReportMarkdown({
-      report,
-      conversation,
-    });
-    downloadMarkdownFile(md, `interview-report-${interviewId.slice(-6)}.md`);
+  };
+
+  const handleDownloadMarkdown = async () => {
+    if (exportingType) return;
+    setExportError(null);
+    setExportingType("md");
+    try {
+      const turns = await ensureTranscriptLoaded();
+      const md = generateReportMarkdown({
+        report,
+        conversation: turns,
+        role: report.role,
+        experienceLevel: report.experienceLevel,
+        difficulty: report.difficulty,
+      });
+      downloadMarkdownFile(md, `interview-report-${interviewId.slice(-6)}.md`);
+    } catch (err) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load interview transcript for Markdown export."
+      );
+    } finally {
+      setExportingType(null);
+    }
   };
 
   const questionCount = useMemo(
@@ -148,7 +194,8 @@ export const InterviewTranscriptSection: React.FC<InterviewTranscriptSectionProp
           <Button
             variant="outlined"
             size="small"
-            onClick={handleDownloadPdf}
+            disabled={exportingType !== null}
+            onClick={() => void handleDownloadPdf()}
             startIcon={<PictureAsPdfOutlinedIcon sx={{ fontSize: "17px" }} />}
             sx={{
               textTransform: "none",
@@ -160,13 +207,14 @@ export const InterviewTranscriptSection: React.FC<InterviewTranscriptSectionProp
               "&:hover": { borderColor: "#1468F2", backgroundColor: "#F0F6FF" },
             }}
           >
-            Download PDF
+            {exportingType === "pdf" ? "Preparing PDF..." : "Download PDF"}
           </Button>
 
           <Button
             variant="outlined"
             size="small"
-            onClick={handleDownloadMarkdown}
+            disabled={exportingType !== null}
+            onClick={() => void handleDownloadMarkdown()}
             startIcon={<DescriptionOutlinedIcon sx={{ fontSize: "17px" }} />}
             sx={{
               textTransform: "none",
@@ -178,7 +226,7 @@ export const InterviewTranscriptSection: React.FC<InterviewTranscriptSectionProp
               "&:hover": { borderColor: "#1468F2", backgroundColor: "#F0F6FF" },
             }}
           >
-            Export .md
+            {exportingType === "md" ? "Preparing .md..." : "Export .md"}
           </Button>
 
           <Button
@@ -200,6 +248,13 @@ export const InterviewTranscriptSection: React.FC<InterviewTranscriptSectionProp
           </Button>
         </Box>
       </Box>
+
+      {/* Export Error */}
+      {exportError && (
+        <Typography sx={{ mt: 1.5, color: "#EF4444", fontSize: 13, fontWeight: 600 }}>
+          {exportError}
+        </Typography>
+      )}
 
       {/* Collapsible Content */}
       <Collapse in={isExpanded} timeout="auto" unmountOnExit>

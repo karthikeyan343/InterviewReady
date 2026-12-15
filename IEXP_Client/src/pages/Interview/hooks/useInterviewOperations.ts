@@ -3,6 +3,7 @@ import type { NavigateFunction } from "react-router-dom";
 import GeminiLiveService from "../../../services/geminiLiveService";
 import { invalidateDashboard, invalidateInterviews } from "../../../services/apiQueries";
 import { createLiveHandlers } from "../services/liveHandlers";
+import { resolveStartSessionMetrics } from "../utils";
 import type { LiveHandlerContext, ResumeSessionData } from "../services/liveHandlers";
 
 interface UseInterviewOperationsOptions {
@@ -47,6 +48,12 @@ interface UseInterviewOperationsOptions {
     getApiBaseUrl: () => string;
     getAuthHeaders: () => Record<string, string>;
     turnSaveQueueRef: React.MutableRefObject<Promise<void>>;
+    getPendingTurns: () => Array<{
+      speaker: "interviewer" | "candidate";
+      text: string;
+      isQuestion: boolean;
+      timestamp: string;
+    }>;
     resumeSessionDataRef: React.MutableRefObject<ResumeSessionData | null>;
     setSessionConflictModalOpen: (s: boolean) => void;
   };
@@ -86,9 +93,51 @@ export const useInterviewOperations = ({
   const [reconnectNotice, setReconnectNotice] = useState("");
   const isReconnectingRef = useRef(false);
   const reconnectAttemptsRef = useRef(0);
+  const activeSessionMetaRef = useRef<ResumeSessionData | null>(null);
 
   const [showEndEarlyModal, setShowEndEarlyModal] = useState(false);
   const [showLeaveModal, setShowLeaveModal] = useState(false);
+
+  const flushTurnQueueAndEndSession = async (endpoint: "complete" | "leave") => {
+    try {
+      let timeoutId: ReturnType<typeof setTimeout> | null = null;
+      try {
+        await Promise.race([
+          session.turnSaveQueueRef.current,
+          new Promise<void>((resolve) => {
+            timeoutId = setTimeout(resolve, 4000);
+          }),
+        ]);
+      } finally {
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+        }
+      }
+
+      const pendingTurns = session.getPendingTurns();
+      const basePayload = { elapsedSeconds: timers.elapsedSecondsRef.current };
+      const payloadWithPending =
+        pendingTurns.length > 0 ? { ...basePayload, pendingTurns } : basePayload;
+      let body = JSON.stringify(payloadWithPending);
+      if (body.length >= 60_000) {
+        body = JSON.stringify(basePayload);
+      }
+
+      await fetch(`${session.getApiBaseUrl()}/interviews/${id}/live/${endpoint}`, {
+        method: "POST",
+        headers: session.getAuthHeaders(),
+        body,
+        keepalive: body.length < 60_000,
+      });
+    } catch (err) {
+      console.warn(`[Live Interview] Error during ${endpoint} call:`, err);
+    } finally {
+      if (id) sessionStorage.removeItem(`interview_session_${id}`);
+      invalidateInterviews();
+      invalidateDashboard();
+      navigate("/dashboard", { replace: true });
+    }
+  };
 
   const completeInterview = () => {
     if (!id || interviewCompletedRef.current) return;
@@ -106,25 +155,7 @@ export const useInterviewOperations = ({
     liveServiceRef.current = null;
     media.teardownMedia();
 
-    const triggerBackendCompletion = async () => {
-      try {
-        await session.turnSaveQueueRef.current;
-        await fetch(`${session.getApiBaseUrl()}/interviews/${id}/live/complete`, {
-          method: "POST",
-          headers: session.getAuthHeaders(),
-          body: JSON.stringify({ elapsedSeconds: timers.elapsedSecondsRef.current }),
-        });
-      } catch (error) {
-        console.warn("[Live Interview] Error during complete call:", error);
-      } finally {
-        if (id) sessionStorage.removeItem(`interview_session_${id}`);
-        invalidateInterviews();
-        invalidateDashboard();
-      }
-    };
-
-    void triggerBackendCompletion();
-    navigate("/dashboard", { replace: true });
+    void flushTurnQueueAndEndSession("complete");
   };
 
   const handleLeaveInterview = () => {
@@ -148,25 +179,7 @@ export const useInterviewOperations = ({
     liveServiceRef.current = null;
     media.teardownMedia();
 
-    const triggerBackendLeave = async () => {
-      try {
-        await session.turnSaveQueueRef.current;
-        await fetch(`${session.getApiBaseUrl()}/interviews/${id}/live/leave`, {
-          method: "POST",
-          headers: session.getAuthHeaders(),
-          body: JSON.stringify({ elapsedSeconds: timers.elapsedSecondsRef.current }),
-        });
-      } catch (err) {
-        console.warn("[Live Interview] Error during leave call:", err);
-      } finally {
-        if (id) sessionStorage.removeItem(`interview_session_${id}`);
-        invalidateInterviews();
-        invalidateDashboard();
-      }
-    };
-
-    void triggerBackendLeave();
-    navigate("/dashboard", { replace: true });
+    void flushTurnQueueAndEndSession("leave");
   };
 
   const handleReconnect = async () => {
@@ -188,7 +201,8 @@ export const useInterviewOperations = ({
       !isLeavingRef.current &&
       currentGeneration === connectionGenerationRef.current
     ) {
-      const delay = delays[reconnectAttemptsRef.current] || 5000;
+      const baseDelay = delays[reconnectAttemptsRef.current] || 5000;
+      const delay = baseDelay + Math.floor(Math.random() * 600);
       reconnectAttemptsRef.current += 1;
       await new Promise((res) => setTimeout(res, delay));
 
@@ -202,7 +216,7 @@ export const useInterviewOperations = ({
           getLiveContext(),
           true,
           totalQuestionsRef.current,
-          session.resumeSessionDataRef.current,
+          session.resumeSessionDataRef.current || activeSessionMetaRef.current,
           currentGeneration,
         );
         await liveServiceRef.current.reconnect(id, handlers);
@@ -218,6 +232,7 @@ export const useInterviewOperations = ({
     }
 
     isReconnectingRef.current = false;
+    reconnectAttemptsRef.current = 0;
     setReconnecting(false);
     if (!isLeavingRef.current && currentGeneration === connectionGenerationRef.current) {
       setError("Connection to AI interviewer lost. Please click Join Interview to resume.");
@@ -233,6 +248,7 @@ export const useInterviewOperations = ({
       setError("");
       media.setMediaError("");
       isLeavingRef.current = false;
+      reconnectAttemptsRef.current = 0;
       const currentGen = ++connectionGenerationRef.current;
 
       interviewCompletedRef.current = false;
@@ -264,15 +280,26 @@ export const useInterviewOperations = ({
 
       if (data.sessionId) authoritativeSessionIdRef.current = data.sessionId;
 
-      const targetTotal = data.stats?.totalQuestions || data.interview?.totalQuestions || 20;
+      const resolvedResumeData = resumeSessionData || session.resumeSessionDataRef.current;
+      const sessionMeta =
+        resolvedResumeData ?? (data.interview ? { interview: data.interview } : null);
+      activeSessionMetaRef.current = sessionMeta;
+      const metrics = resolveStartSessionMetrics({
+        data,
+        isResume,
+        resumeSessionData: resolvedResumeData,
+        fallbackTotalQuestions: totalQuestionsRef.current,
+        fallbackCurrentQuestion: interviewerQuestionCountRef.current,
+        fallbackAnsweredCount: candidateAnswerCountRef.current,
+      });
+
+      const targetTotal = metrics.targetTotal;
       totalQuestionsRef.current = targetTotal;
       setTotalQuestions(targetTotal);
 
-      if (isResume || resumeSessionData) {
-        setCurrentQuestion(data.stats?.currentQuestion ?? 0);
-        interviewerQuestionCountRef.current = data.stats?.currentQuestion ?? 0;
-        candidateAnswerCountRef.current = data.stats?.answeredCount ?? 0;
-      }
+      setCurrentQuestion(metrics.currentQuestion);
+      interviewerQuestionCountRef.current = metrics.currentQuestion;
+      candidateAnswerCountRef.current = metrics.answeredCount;
 
       setStarted(true);
       startedRef.current = true;
@@ -286,9 +313,9 @@ export const useInterviewOperations = ({
 
       const handlers = createLiveHandlers(
         getLiveContext(),
-        isResume,
+        metrics.isResumingSession,
         targetTotal,
-        resumeSessionData || session.resumeSessionDataRef.current,
+        sessionMeta,
         currentGen,
       );
 

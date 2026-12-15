@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import type React from "react";
 import type { AvatarStatus } from "../types";
 import {
   clamp,
@@ -7,12 +8,21 @@ import {
   drawWaveform,
 } from "../canvasRenderer";
 
-export const useAvatarCanvas = (status: AvatarStatus, audioLevel: number = 0) => {
+export const useAvatarCanvas = (
+  status: AvatarStatus,
+  audioLevel: number = 0,
+  externalAudioLevelRef?: React.RefObject<number>
+) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const audioLevelRef = useRef(0);
+  const externalRefHolder = useRef(externalAudioLevelRef);
   const statusRef = useRef<AvatarStatus>(status);
+
+  useEffect(() => {
+    externalRefHolder.current = externalAudioLevelRef;
+  }, [externalAudioLevelRef]);
 
   useEffect(() => {
     audioLevelRef.current = clamp(audioLevel, 0, 1);
@@ -68,13 +78,11 @@ export const useAvatarCanvas = (status: AvatarStatus, audioLevel: number = 0) =>
 
       const time = timestamp / 1000;
       const currentStatus = statusRef.current;
-      const rawAudio = clamp(audioLevelRef.current, 0, 1);
-
-      const previousAudio = Number.isFinite(audioLevelRef.current)
-        ? audioLevelRef.current
-        : 0;
-
-      const intensity = clamp(previousAudio, 0, 1);
+      const latestAudio = externalRefHolder.current
+        ? externalRefHolder.current.current
+        : audioLevelRef.current;
+      const rawAudio = clamp(Number.isFinite(latestAudio) ? latestAudio : 0, 0, 1);
+      const intensity = rawAudio;
 
       context.clearRect(0, 0, width, height);
 

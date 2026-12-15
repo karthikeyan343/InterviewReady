@@ -1,22 +1,52 @@
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 import { Box, Typography } from "@mui/material";
 import SmartToyIcon from "@mui/icons-material/SmartToy";
 import SignalCellularAltIcon from "@mui/icons-material/SignalCellularAlt";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import { formatTime } from "../utils";
 
+interface ElapsedTimerProps {
+  subscribeElapsed: (listener: () => void) => () => void;
+  getElapsedSnapshot: () => number;
+}
+
+const ElapsedTimer: React.FC<ElapsedTimerProps> = React.memo(({
+  subscribeElapsed,
+  getElapsedSnapshot,
+}) => {
+  const elapsedSeconds = useSyncExternalStore(
+    subscribeElapsed,
+    getElapsedSnapshot
+  );
+
+  return (
+    <Typography
+      sx={{
+        fontSize: { xs: "11px", sm: "12px" },
+        fontWeight: 700,
+        color: "#ffffff",
+        fontVariantNumeric: "tabular-nums",
+      }}
+    >
+      {formatTime(elapsedSeconds)}
+    </Typography>
+  );
+});
+
 interface InterviewTopBarProps {
   idleProcessingNotice?: string;
   reconnecting: boolean;
   reconnectNotice?: string;
-  elapsedSeconds: number;
+  subscribeElapsed: (listener: () => void) => () => void;
+  getElapsedSnapshot: () => number;
 }
 
-export const InterviewTopBar: React.FC<InterviewTopBarProps> = ({
+export const InterviewTopBar: React.FC<InterviewTopBarProps> = React.memo(({
   idleProcessingNotice,
   reconnecting,
   reconnectNotice,
-  elapsedSeconds,
+  subscribeElapsed,
+  getElapsedSnapshot,
 }) => {
   return (
     <>
@@ -265,20 +295,14 @@ export const InterviewTopBar: React.FC<InterviewTopBarProps> = ({
               }}
             />
 
-            <Typography
-              sx={{
-                fontSize: { xs: "11px", sm: "12px" },
-                fontWeight: 700,
-                color: "#ffffff",
-                fontVariantNumeric: "tabular-nums",
-              }}
-            >
-              {formatTime(elapsedSeconds)}
-            </Typography>
+            <ElapsedTimer
+              subscribeElapsed={subscribeElapsed}
+              getElapsedSnapshot={getElapsedSnapshot}
+            />
           </Box>
         </Box>
       </Box>
     </>
   );
-};
+});
 

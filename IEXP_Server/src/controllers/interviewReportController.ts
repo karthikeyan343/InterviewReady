@@ -35,24 +35,27 @@ export const getInterviewReport = async (
 
     const interviewObjectId = new mongoose.Types.ObjectId(id);
 
-    const interview = await Interview.findOne({
-      _id: interviewObjectId,
-      userId: req.userId,
-    });
-
-    if (!interview) {
-      res.status(404).json({
-        message: "Interview not found",
-      });
-      return;
-    }
-
-    const report = await InterviewReport.findOne({
-      interviewId: interviewObjectId,
-      userId: req.userId,
-    });
+    const [report, interviewDoc] = await Promise.all([
+      InterviewReport.findOne({
+        interviewId: interviewObjectId,
+        userId: req.userId,
+      }).lean(),
+      Interview.findOne({
+        _id: interviewObjectId,
+        userId: req.userId,
+      })
+        .select("role interviewType experienceLevel difficulty")
+        .lean(),
+    ]);
 
     if (!report) {
+      if (!interviewDoc) {
+        res.status(404).json({
+          message: "Interview not found",
+        });
+        return;
+      }
+
       res.status(404).json({
         message: "Interview report not found or not required",
         status: "NotRequired",
@@ -79,6 +82,12 @@ export const getInterviewReport = async (
       report: {
         id: report._id,
         interviewId: report.interviewId,
+        ...(interviewDoc?.role ? { role: interviewDoc.role } : {}),
+        ...(interviewDoc?.interviewType ? { interviewType: interviewDoc.interviewType } : {}),
+        ...(interviewDoc?.experienceLevel
+          ? { experienceLevel: interviewDoc.experienceLevel }
+          : {}),
+        ...(interviewDoc?.difficulty ? { difficulty: interviewDoc.difficulty } : {}),
         overallScore: report.overallScore,
         technicalScore: report.technicalScore,
         communicationScore: report.communicationScore,
