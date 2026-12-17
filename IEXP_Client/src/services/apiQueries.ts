@@ -50,6 +50,14 @@ const getCurrentUserId = (): string => {
   return "anonymous";
 };
 
+let onUnauthorizedRedirect: (() => void) | null = null;
+
+export const registerUnauthorizedRedirect = (
+  handler: (() => void) | null
+) => {
+  onUnauthorizedRedirect = handler;
+};
+
 const handleAuthError = (status: number) => {
   if (status === 401) {
     clearAllUserCache();
@@ -57,7 +65,11 @@ const handleAuthError = (status: number) => {
     localStorage.removeItem("user");
     const path = window.location.pathname;
     if (path !== "/login" && path !== "/register" && path !== "/") {
-      window.location.href = "/login";
+      if (onUnauthorizedRedirect) {
+        onUnauthorizedRedirect();
+      } else {
+        window.location.href = "/login";
+      }
     }
   }
 };

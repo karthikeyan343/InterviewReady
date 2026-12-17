@@ -1,6 +1,7 @@
-import React, { Suspense, lazy } from "react";
-import { BrowserRouter, Routes, Route, useParams } from "react-router-dom";
+import React, { Suspense, lazy, useEffect } from "react";
+import { BrowserRouter, Routes, Route, useNavigate, useParams } from "react-router-dom";
 import { Box, CircularProgress } from "@mui/material";
+import { registerUnauthorizedRedirect } from "./services/apiQueries";
 
 import LandingPage from "./pages/LandingPage";
 import ProtectedRoute from "./component/wrapperComponent/ProtectedRoute";
@@ -35,9 +36,23 @@ const InterviewRouteWrapper: React.FC = () => {
   return <InterviewPage key={id} />;
 };
 
+const AuthRedirectRegistrar: React.FC = () => {
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    registerUnauthorizedRedirect(() => {
+      navigate("/login", { replace: true });
+    });
+    return () => registerUnauthorizedRedirect(null);
+  }, [navigate]);
+
+  return null;
+};
+
 const App: React.FC = () => {
   return (
     <BrowserRouter>
+      <AuthRedirectRegistrar />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route

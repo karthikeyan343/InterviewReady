@@ -1,6 +1,7 @@
 import React from "react";
 import { Box, Button, CircularProgress, Typography } from "@mui/material";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import { Link } from "react-router-dom";
 import { useRegistration } from "./hooks/useRegistration";
 import { FormAlerts } from "./components/FormAlerts";
 import { RegistrationFields } from "./components/RegistrationFields";
@@ -218,8 +219,8 @@ const RegistrationForm: React.FC = () => {
         </Typography>
 
         <Typography
-          component="a"
-          href="/login"
+          component={Link}
+          to="/login"
           sx={{
             fontFamily: '"Manrope", sans-serif',
             fontSize: { xs: "9px", sm: "10px", md: "11px" },
